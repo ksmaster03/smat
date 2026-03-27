@@ -1,0 +1,53 @@
+import { useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/api.js';
+import { getSocket } from '../lib/socket.js';
+import { useNotificationStore, type Notification } from '../stores/notifications.js';
+import { useAuthStore } from '../stores/auth.js';
+
+export function useNotifications() {
+  const setNotifications = useNotificationStore((s) => s.setNotifications);
+  const addNotification  = useNotificationStore((s) => s.addNotification);
+  const user = useAuthStore((s) => s.user);
+
+  // Load initial notifications from REST
+  const query = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => api.get('/notifications').then((r) => r.data.data as { items: Notification[]; unreadCount: number }),
+    enabled: !!user,
+    staleTime: 30_000,
+    onSuccess: (data) => setNotifications(data.items, data.unreadCount),
+  });
+
+  // Subscribe to real-time notifications via Socket.io
+  useEffect(() => {
+    if (!user) return;
+    const socket = getSocket();
+
+    const handler = (n: Notification) => addNotification(n);
+    socket.on('notification:new', handler);
+    return () => { socket.off('notification:new', handler); };
+  }, [user, addNotification]);
+
+  return query;
+}
+
+export function useMarkNotificationRead() {
+  const markRead = useNotificationStore((s) => s.markRead);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.patch(`/notifications/${id}/read`).then((r) => r.data),
+    onMutate: (id) => markRead(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}
+
+export function useMarkAllRead() {
+  const markAllRead = useNotificationStore((s) => s.markAllRead);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.patch('/notifications/read-all').then((r) => r.data),
+    onMutate: () => markAllRead(),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+}

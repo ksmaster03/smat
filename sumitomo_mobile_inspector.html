@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SMAT Mobile — Inspector</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f5f6fa; --white:#ffffff; --border:#e8eaf0; --border2:#d4d8e8;
+  --text:#1a1f36; --text2:#5a6080; --text3:#9aa0be;
+  --blue:#1557d0; --blue-lt:#eef3ff; --blue-md:#dde8ff;
+  --green:#0d9455; --green-lt:#edfaf3;
+  --red:#d93848; --red-lt:#fff0f1;
+  --orange:#d97706; --orange-lt:#fffbeb;
+  --purple:#6d28d9; --purple-lt:#f5f3ff;
+  --teal:#0891b2; --teal-lt:#ecfeff;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);font-size:14px;overflow-x:hidden;-webkit-font-smoothing:antialiased;}
+.mono{font-family:'IBM Plex Mono',monospace;}
+
+/* ══ PHONE FRAME ══ */
+.phone-frame{width:393px;height:852px;margin:20px auto;border-radius:44px;border:6px solid #1a1f36;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 20px 80px rgba(0,0,0,.25),0 0 0 2px #3a3f56;}
+.phone-notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:126px;height:34px;background:#1a1f36;border-radius:0 0 20px 20px;z-index:100;}
+.phone-screen{height:100%;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch;}
+.phone-screen::-webkit-scrollbar{display:none;}
+
+/* ══ STATUS BAR ══ */
+.status-bar{height:54px;padding:34px 20px 0;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;position:sticky;top:0;z-index:90;background:var(--white);}
+.sb-time{font-weight:700;font-size:15px;}
+.sb-icons{display:flex;gap:5px;font-size:11px;align-items:center;}
+
+/* ══ TOP BAR ══ */
+.top-bar{padding:10px 20px 12px;background:var(--white);border-bottom:1px solid var(--border);position:sticky;top:54px;z-index:80;}
+.top-title{font-size:20px;font-weight:800;color:var(--text);}
+.top-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+.top-row{display:flex;align-items:center;justify-content:space-between;}
+.top-right{display:flex;gap:8px;align-items:center;}
+.top-icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--white);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;position:relative;}
+.top-badge{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;background:var(--red);color:#fff;font-size:9px;font-weight:800;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--white);}
+
+/* ══ CONTENT ══ */
+.content-area{padding:0 0 90px;}
+.pad{padding:0 16px;}
+.mb-8{margin-bottom:8px;} .mb-12{margin-bottom:12px;} .mb-16{margin-bottom:16px;} .mb-20{margin-bottom:20px;}
+
+/* ══ STAT CARDS ══ */
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px;margin-bottom:16px;}
+.stat-card{background:var(--white);border-radius:14px;padding:14px 16px;border:1px solid var(--border);}
+.stat-num{font-size:26px;font-weight:800;font-family:'IBM Plex Mono',monospace;}
+.stat-label{font-size:11px;color:var(--text2);margin-top:2px;font-weight:600;}
+.stat-delta{font-size:10px;margin-top:3px;font-weight:600;}
+.c-blue{color:var(--blue);} .c-green{color:var(--green);} .c-red{color:var(--red);} .c-orange{color:var(--orange);} .c-teal{color:var(--teal);}
+.delta-up{color:var(--green);}
+
+/* ══ ALERT ══ */
+.alert{margin:0 16px 12px;padding:12px 14px;border-radius:12px;display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.5;}
+.alert-blue{background:var(--blue-lt);color:var(--blue);border:1px solid var(--blue-md);}
+.alert-orange{background:var(--orange-lt);color:#92400e;border:1px solid #fde68a;}
+.alert-red{background:var(--red-lt);color:var(--red);border:1px solid #fecaca;}
+.alert-green{background:var(--green-lt);color:#065f46;border:1px solid #a7f3d0;}
+.alert-icon{font-size:16px;flex-shrink:0;margin-top:-1px;}
+
+/* ══ CARDS ══ */
+.card{background:var(--white);border-radius:14px;border:1px solid var(--border);margin:0 16px 12px;overflow:hidden;}
+.card-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:14px;font-weight:800;}
+.card-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+.card-body{padding:14px 16px;}
+.card-footer{padding:10px 16px;border-top:1px solid var(--border);text-align:center;}
+
+/* ══ BADGES ══ */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:10px;font-weight:700;white-space:nowrap;}
+.b-pending{background:var(--orange-lt);color:var(--orange);}
+.b-approved{background:var(--green-lt);color:var(--green);}
+.b-rejected{background:var(--red-lt);color:var(--red);}
+.b-inservice{background:var(--blue-lt);color:var(--blue);}
+.b-waiting{background:var(--purple-lt);color:var(--purple);}
+.b-emg{background:var(--red);color:#fff;}
+
+/* ══ WO CARDS (mobile) ══ */
+.wo-card{background:var(--white);border-radius:14px;border:1px solid var(--border);margin:0 16px 10px;overflow:hidden;cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.wo-card:active{transform:scale(.98);background:var(--bg);}
+.wo-card-top{padding:14px 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;}
+.wo-id{font-size:12px;font-weight:700;color:var(--blue);font-family:'IBM Plex Mono',monospace;}
+.wo-time{font-size:10px;color:var(--text3);}
+.wo-card-body{padding:0 16px 12px;}
+.wo-plate{font-size:16px;font-weight:800;margin-bottom:2px;}
+.wo-desc{font-size:12px;color:var(--text2);margin-bottom:8px;}
+.wo-card-footer{padding:10px 16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.wo-amount{font-size:18px;font-weight:800;font-family:'IBM Plex Mono',monospace;}
+.wo-card.emg{border-left:4px solid var(--red);background:var(--red-lt);}
+.wo-card.high{border-left:4px solid var(--orange);}
+.wo-card.low{border-left:4px solid var(--green);}
+
+/* ══ SECTION TITLE ══ */
+.section-title{padding:16px 16px 8px;font-size:13px;font-weight:800;color:var(--text2);display:flex;align-items:center;gap:6px;}
+.section-count{background:var(--red);color:#fff;padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;}
+
+/* ══ LIST ITEMS ══ */
+.list-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--white);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.list-item:active{background:var(--bg);}
+.list-avatar{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;flex-shrink:0;}
+.av-blue{background:var(--blue-lt);color:var(--blue);}
+.av-green{background:var(--green-lt);color:var(--green);}
+.av-red{background:var(--red-lt);color:var(--red);}
+.av-orange{background:var(--orange-lt);color:var(--orange);}
+.list-info{flex:1;min-width:0;}
+.list-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.list-preview{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+.list-meta{text-align:right;flex-shrink:0;}
+.list-time{font-size:10px;color:var(--text3);font-weight:600;}
+.list-unread{width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:4px;margin-left:auto;}
+
+/* ══ BUTTONS ══ */
+.btn{padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;border:none;font-family:'Sarabun',sans-serif;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-success{background:var(--green);color:#fff;}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-ghost{background:var(--bg);color:var(--text2);border:1px solid var(--border);}
+.btn-full{width:100%;display:block;text-align:center;}
+.btn-sm{padding:7px 12px;font-size:11px;}
+.btn-group{display:flex;gap:8px;padding:0 16px;margin-bottom:12px;}
+.btn-group .btn{flex:1;text-align:center;}
+
+/* ══ FORMS ══ */
+.form-group{margin-bottom:14px;}
+.form-label{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;}
+.form-input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Sarabun',sans-serif;color:var(--text);background:var(--white);outline:none;transition:border .15s;}
+.form-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,87,208,.1);}
+
+/* ══ QT REVIEW (Inspector) ══ */
+.qt-item{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);}
+.qt-check{width:24px;height:24px;border-radius:7px;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;font-weight:800;}
+.qt-check.qc-pass{background:var(--green-lt);border-color:var(--green);color:var(--green);}
+.qt-check.qc-warn{background:var(--orange-lt);border-color:var(--orange);color:var(--orange);}
+.qt-info{flex:1;min-width:0;}
+.qt-name{font-size:13px;font-weight:600;}
+.qt-detail{font-size:10px;color:var(--text3);margin-top:1px;}
+.qt-price{font-size:14px;font-weight:800;font-family:'IBM Plex Mono',monospace;text-align:right;flex-shrink:0;}
+
+/* ══ SEARCH BAR ══ */
+.search-bar{margin:0 16px 12px;position:relative;}
+.search-input{width:100%;padding:10px 14px 10px 36px;border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-family:'Sarabun',sans-serif;background:var(--white);outline:none;}
+.search-input:focus{border-color:var(--blue);}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text3);}
+
+/* ══ DETAIL META ══ */
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px;margin-bottom:14px;}
+.meta-item{}
+.meta-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.3px;}
+.meta-value{font-size:13px;font-weight:600;color:var(--text);margin-top:1px;}
+
+/* ══ CHAT (mobile) ══ */
+.chat-header{padding:12px 16px;background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.chat-back{font-size:18px;cursor:pointer;padding:4px;}
+.chat-h-info{flex:1;}
+.chat-h-name{font-size:14px;font-weight:700;}
+.chat-h-sub{font-size:10px;color:var(--text3);}
+.chat-body{padding:16px;display:flex;flex-direction:column;gap:10px;min-height:300px;}
+.chat-row{display:flex;gap:8px;max-width:85%;}
+.chat-row.me{margin-left:auto;flex-direction:row-reverse;}
+.chat-bubble{padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.5;}
+.bubble-in{background:var(--bg);border-bottom-left-radius:4px;}
+.bubble-out{background:var(--blue);color:#fff;border-bottom-right-radius:4px;}
+.chat-time{font-size:9px;color:var(--text3);margin-top:3px;}
+.chat-sys{text-align:center;font-size:10px;color:var(--text3);padding:4px 12px;background:var(--bg);border-radius:8px;align-self:center;max-width:90%;}
+.chat-input-bar{padding:10px 16px;background:var(--white);border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end;}
+.chat-input{flex:1;padding:10px 14px;border:1.5px solid var(--border);border-radius:20px;font-size:13px;font-family:'Sarabun',sans-serif;outline:none;resize:none;max-height:80px;}
+.chat-send{width:40px;height:40px;border-radius:20px;background:var(--blue);color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;}
+.chat-templates{display:flex;gap:6px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.chat-templates::-webkit-scrollbar{display:none;}
+.chat-tpl{padding:6px 12px;border-radius:16px;background:var(--blue-lt);color:var(--blue);font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer;border:none;font-family:'Sarabun',sans-serif;}
+
+/* ══ BOTTOM NAV ══ */
+.bottom-nav{position:absolute;bottom:0;left:0;width:100%;height:68px;background:var(--white);border-top:1px solid var(--border);display:flex;padding:6px 0 calc(6px + var(--safe-b));z-index:90;}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative;}
+.bnav-icon{font-size:20px;line-height:1;}
+.bnav-label{font-size:9px;font-weight:700;color:var(--text3);}
+.bnav-item.bnav-active-orange .bnav-label{color:var(--orange);}
+.bnav-badge{position:absolute;top:2px;right:calc(50% - 18px);min-width:16px;height:16px;background:var(--red);color:#fff;font-size:9px;font-weight:800;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+
+/* ══ SWIPE HINT ══ */
+.swipe-hint{font-size:10px;color:var(--text3);text-align:center;padding:4px;margin-top:-4px;margin-bottom:8px;}
+
+/* ══ TOAST ══ */
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#1a1f36;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:600;z-index:9999;display:none;max-width:360px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.25);}
+
+/* ══ PAGES ══ */
+.page{display:none;}
+.page.active{display:block;}
+
+/* ══ LOGIN ══ */
+.login-page{position:absolute;inset:0;z-index:200;background:var(--white);display:flex;flex-direction:column;}
+.login-header{background:linear-gradient(135deg,#0d2147 0%,#1557d0 100%);padding:60px 28px 32px;text-align:center;}
+.login-logo{width:52px;height:52px;background:rgba(255,255,255,.15);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fff;margin:0 auto 12px;}
+.login-brand{font-size:20px;font-weight:800;color:#fff;}
+.login-brand-sub{font-size:12px;color:rgba(255,255,255,.6);margin-top:4px;}
+.login-body{flex:1;padding:28px 24px;overflow-y:auto;}
+.login-field{margin-bottom:16px;}
+.login-label{display:block;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.login-input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Sarabun',sans-serif;color:var(--text);outline:none;}
+.login-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,87,208,.1);}
+.login-remember{display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:12px;color:var(--text2);}
+.login-btn{width:100%;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;font-family:'Sarabun',sans-serif;transition:all .15s;}
+.login-btn:active{transform:scale(.97);}
+.login-btn-orange{background:linear-gradient(135deg,var(--orange),#b45309);box-shadow:0 4px 16px rgba(217,119,6,.3);}
+.login-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text3);font-size:11px;}
+.login-divider::before,.login-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.sso-row{display:flex;gap:10px;margin-bottom:16px;}
+.sso-btn{flex:1;padding:12px;border:1.5px solid var(--border);border-radius:10px;background:var(--white);font-size:13px;font-weight:700;color:var(--text);cursor:pointer;font-family:'Sarabun',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;}
+.sso-btn:active{background:var(--bg);transform:scale(.97);}
+.sso-icon{font-size:18px;font-weight:800;}
+.sso-icon-g{color:#4285f4;}
+.sso-icon-m{color:#00a4ef;}
+.login-forgot{text-align:center;margin-top:12px;}
+.login-forgot a{font-size:13px;color:var(--blue);text-decoration:none;font-weight:600;}
+.login-footer{text-align:center;padding:16px 24px 24px;font-size:10px;color:var(--text3);line-height:1.6;}
+
+/* ══ FORGOT PASSWORD ══ */
+.forgot-page{position:absolute;inset:0;z-index:210;background:var(--white);display:none;flex-direction:column;}
+.forgot-page.active{display:flex;}
+.forgot-header{padding:54px 20px 12px;display:flex;align-items:center;gap:10px;background:var(--white);}
+.forgot-back{font-size:20px;cursor:pointer;padding:4px;color:var(--text);}
+.forgot-body{flex:1;padding:28px 24px;overflow-y:auto;}
+</style>
+</head>
+<body>
+
+<!-- ══ TOAST ══ -->
+<div class="toast" id="toast"></div>
+
+<div style="text-align:center;margin:20px 0 10px;font-size:16px;font-weight:800;color:var(--orange);">🔍 SMAT Mobile — Inspector</div>
+
+<div class="phone-frame" id="phone-insp">
+  <div class="phone-notch"></div>
+  <div class="phone-screen">
+
+    <div class="status-bar">
+      <div class="sb-time">09:46</div>
+      <div class="sb-icons">📶 &nbsp;📡 &nbsp;🔋 85%</div>
+    </div>
+
+    <!-- ══════════════════════════════
+         LOGIN PAGE
+    ══════════════════════════════ -->
+    <div class="login-page" id="insp-login">
+      <div class="login-header">
+        <div class="login-logo">SM</div>
+        <div class="login-brand">SMAT Workflow Portal</div>
+        <div class="login-brand-sub">Inspector Mobile</div>
+      </div>
+      <div class="login-body">
+        <div class="login-field">
+          <label class="login-label">Email / Employee ID</label>
+          <input class="login-input" type="email" value="inspector@smauto.co.th">
+        </div>
+        <div class="login-field">
+          <label class="login-label">Password</label>
+          <input class="login-input" type="password" value="12345678">
+        </div>
+        <label class="login-remember">
+          <input type="checkbox" checked> จดจำการเข้าสู่ระบบ
+        </label>
+        <button class="login-btn login-btn-orange" onclick="doLogin()">เข้าสู่ระบบ</button>
+        <div class="login-divider">หรือเข้าสู่ระบบด้วย</div>
+        <div class="sso-row">
+          <button class="sso-btn" onclick="doLogin()"><span class="sso-icon sso-icon-g">G</span> Google</button>
+          <button class="sso-btn" onclick="doLogin()"><span class="sso-icon sso-icon-m">M</span> Microsoft</button>
+        </div>
+        <div class="login-forgot"><a href="#" onclick="event.preventDefault();showForgotPw()">ลืมรหัสผ่าน?</a></div>
+      </div>
+      <div class="login-footer">
+        SMAT Workflow Portal v2.0 · Sumitomo Leasing TH<br>
+        รองรับ SSO · MFA · AWS Security
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════
+         FORGOT PASSWORD PAGE
+    ══════════════════════════════ -->
+    <div class="forgot-page" id="insp-forgot-pw">
+      <div class="forgot-header">
+        <span class="forgot-back" onclick="backToLogin()">←</span>
+        <span style="font-size:16px;font-weight:800;">ลืมรหัสผ่าน</span>
+      </div>
+      <div class="forgot-body">
+        <p style="font-size:13px;color:var(--text2);margin-bottom:24px;line-height:1.6;">กรอกอีเมลที่ลงทะเบียน ระบบจะส่งลิงก์รีเซ็ตรหัสผ่านให้</p>
+        <div class="login-field">
+          <label class="login-label">Email</label>
+          <input class="login-input" type="email" placeholder="example@smauto.co.th">
+        </div>
+        <button class="login-btn login-btn-orange" onclick="toast('📧 ส่งลิงก์รีเซ็ตแล้ว — กรุณาตรวจสอบอีเมล')">ส่งลิงก์รีเซ็ต</button>
+        <div class="alert alert-green" style="margin:20px 0 0;">
+          <div class="alert-icon">📧</div>
+          <div>ระบบจะส่ง Email ภายใน 1 นาที — กรุณาตรวจสอบกล่องจดหมาย</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: QUEUE ── -->
+    <div class="page" id="insp-queue">
+      <div class="top-bar">
+        <div class="top-row">
+          <div><div class="top-title">คิวรออนุมัติ</div><div class="top-sub">18 มี.ค. 69 · Real-time</div></div>
+          <div class="top-right">
+            <div class="top-icon-btn" onclick="toast('🔔 การแจ้งเตือน')">🔔<div class="top-badge">7</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="alert alert-red" style="margin-top:12px;">
+        <div class="alert-icon">🚨</div>
+        <div>มี 3 Emergency case รอการอนุมัติเร่งด่วน</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-num c-orange">18</div><div class="stat-label">รออนุมัติ</div><div class="stat-delta" style="color:var(--red);">⚠ 3 Emergency</div></div>
+        <div class="stat-card"><div class="stat-num c-green">142</div><div class="stat-label">อนุมัติวันนี้</div><div class="stat-delta delta-up">▲ +8</div></div>
+        <div class="stat-card"><div class="stat-num c-red">4</div><div class="stat-label">ปฏิเสธวันนี้</div></div>
+        <div class="stat-card"><div class="stat-num c-blue">~4m</div><div class="stat-label">เวลาเฉลี่ย/ใบ</div><div class="stat-delta delta-up">▼ จาก 10 นาที</div></div>
+      </div>
+
+      <div class="section-title">🚨 Emergency — ดำเนินการก่อน <span class="section-count">3</span></div>
+
+      <div class="wo-card emg" onclick="inspNav('insp-review')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08741</div><div class="wo-time">5 นาทีที่แล้ว</div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">🚨 กข 1234 · Toyota Camry 2022</div>
+          <div class="wo-desc">Toyota รามอินทรา · เบรคมีเสียงดัง + แผ่นเบรคสึก</div>
+          <div style="display:flex;gap:6px;margin-top:6px;"><span class="badge b-pending">รอ Inspector</span><span class="badge b-approved" style="font-size:9px;">AI 96.4%</span></div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount c-orange">฿12,450</div><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();inspNav('insp-review')">ตรวจสอบ →</button></div>
+      </div>
+
+      <div class="wo-card emg" onclick="inspNav('insp-review')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08739</div><div class="wo-time">22 นาทีที่แล้ว</div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">🚨 ขค 5678 · Honda HR-V 2021</div>
+          <div class="wo-desc">Honda ลาดพร้าว · เครื่องยนต์มีเสียงผิดปกติ</div>
+          <div style="display:flex;gap:6px;margin-top:6px;"><span class="badge b-pending">รอ Inspector</span><span class="badge b-approved" style="font-size:9px;">AI 91.2%</span></div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount c-orange">฿7,820</div><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();">ตรวจสอบ →</button></div>
+      </div>
+
+      <div class="section-title" style="color:var(--orange);">⚠ เกิน ฿5,000 — ตรวจ Master Rate</div>
+      <div class="swipe-hint">← เลื่อนซ้ายเพื่อปฏิเสธ · เลื่อนขวาเพื่ออนุมัติ →</div>
+
+      <div class="wo-card high" onclick="inspNav('insp-review')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08735</div><div class="wo-time">1 ชม. ที่แล้ว</div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">งจ 9900 · Mazda CX-5 2023</div>
+          <div class="wo-desc">Mazda ดอนเมือง · เช็คระยะ 50K + เปลี่ยนยาง</div>
+          <div style="display:flex;gap:6px;margin-top:6px;"><span class="badge b-pending">รอตรวจ Master</span></div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount">฿9,200</div><button class="btn btn-ghost btn-sm">ตรวจสอบ →</button></div>
+      </div>
+
+      <div class="section-title" style="color:var(--green);">✓ ต่ำกว่า ฿5,000 — อนุมัติได้เลย</div>
+
+      <div class="wo-card low">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08722</div><div class="wo-time">3 ชม. ที่แล้ว</div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">ฉช 7721 · Suzuki Swift 2021</div>
+          <div class="wo-desc">Suzuki รัชดา · เปลี่ยนน้ำมัน + กรองอากาศ</div>
+          <div style="display:flex;gap:6px;margin-top:6px;"><span class="badge b-approved">✓ ตรง Master</span><span class="badge b-approved" style="font-size:9px;">AI 99.1%</span></div>
+        </div>
+        <div class="wo-card-footer">
+          <div class="wo-amount c-green">฿1,650</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toast('❌ ปฏิเสธ')">✗</button>
+            <button class="btn btn-success btn-sm" onclick="event.stopPropagation();toast('✅ อนุมัติ ฿1,650 — Email ส่งศูนย์แล้ว')">✓ อนุมัติ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: REVIEW QT ── -->
+    <div class="page" id="insp-review">
+      <div class="top-bar">
+        <div class="top-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;cursor:pointer;" onclick="inspNav('insp-queue')">←</span>
+            <div><div class="top-title" style="font-size:16px;">ตรวจสอบ QT</div><div class="top-sub">WO-08741 · กข 1234 · Emergency</div></div>
+          </div>
+          <span class="badge b-emg" style="font-size:9px;">🚨</span>
+        </div>
+      </div>
+
+      <div class="meta-grid" style="margin-top:12px;">
+        <div class="meta-item"><div class="meta-label">ทะเบียน</div><div class="meta-value">กข 1234 กรุงเทพ</div></div>
+        <div class="meta-item"><div class="meta-label">รุ่นรถ</div><div class="meta-value">Toyota Camry 2022</div></div>
+        <div class="meta-item"><div class="meta-label">ศูนย์</div><div class="meta-value">Toyota รามอินทรา</div></div>
+        <div class="meta-item"><div class="meta-label">AI Confidence</div><div class="meta-value c-green">96.4%</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">รายการใน QT</div><span class="badge b-pending">5 รายการ</span></div>
+        <div class="qt-item"><div class="qt-check qc-pass">✓</div><div class="qt-info"><div class="qt-name">น้ำมันเครื่อง 5W-30 4L</div><div class="qt-detail">✓ ตรง Master Rate</div></div><div class="qt-price">฿1,200</div></div>
+        <div class="qt-item"><div class="qt-check qc-pass">✓</div><div class="qt-info"><div class="qt-name">กรองน้ำมัน</div><div class="qt-detail">✓ ตรง Master Rate</div></div><div class="qt-price">฿350</div></div>
+        <div class="qt-item" style="background:var(--orange-lt);"><div class="qt-check qc-warn">⚠</div><div class="qt-info"><div class="qt-name" style="font-weight:800;">แผ่นเบรคหน้า (OEM)</div><div class="qt-detail" style="color:var(--orange);">⚠ ใกล้เกิน Master +8%</div></div><div class="qt-price" style="color:var(--orange);">฿4,800</div></div>
+        <div class="qt-item"><div class="qt-check qc-pass">✓</div><div class="qt-info"><div class="qt-name">ค่าแรง</div><div class="qt-detail">✓ ตรง Master Rate</div></div><div class="qt-price">฿2,100</div></div>
+        <div class="qt-item"><div class="qt-check qc-pass">✓</div><div class="qt-info"><div class="qt-name">อื่นๆ</div><div class="qt-detail">✓ ตรง Master Rate</div></div><div class="qt-price">฿4,000</div></div>
+        <div style="padding:14px 16px;background:var(--orange-lt);display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:800;font-size:15px;">ยอดรวม</span>
+          <span class="mono" style="font-size:22px;font-weight:800;color:var(--orange);">฿12,450</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">📎 เอกสาร</div></div>
+        <div class="list-item"><div class="list-avatar av-blue">📄</div><div class="list-info"><div class="list-name">QT_WO2025-08741.pdf</div><div class="list-preview">แตะเพื่อดู PDF</div></div></div>
+      </div>
+
+      <div class="alert alert-orange">
+        <div class="alert-icon">⚠️</div>
+        <div>Emergency + ยอด > ฿5,000 — ตรวจสอบ Master Rate ก่อนอนุมัติ · ราคาแผ่นเบรค ฿4,800 ใกล้เกิน</div>
+      </div>
+
+      <!-- Approval buttons -->
+      <div class="btn-group" style="margin-top:8px;padding-bottom:20px;">
+        <button class="btn btn-danger" style="padding:14px;font-size:15px;" onclick="toast('✗ ปฏิเสธ — แจ้งศูนย์แล้ว')">✗ ปฏิเสธ</button>
+        <button class="btn btn-success" style="padding:14px;font-size:15px;" onclick="toast('✓ อนุมัติ ฿12,450 + E-Signature — Email ส่งศูนย์แล้ว')">✓ อนุมัติ</button>
+      </div>
+    </div>
+
+    <!-- ── PAGE: EMERGENCY ── -->
+    <div class="page" id="insp-emg">
+      <div class="top-bar">
+        <div class="top-title">🚨 Emergency Cases</div>
+        <div class="top-sub">ดำเนินการทันที — ไม่รอ Queue</div>
+      </div>
+
+      <div class="stats-row" style="margin-top:12px;grid-template-columns:1fr 1fr 1fr;">
+        <div class="stat-card"><div class="stat-num c-red">3</div><div class="stat-label">รออนุมัติ</div></div>
+        <div class="stat-card"><div class="stat-num c-orange">~8m</div><div class="stat-label">เวลาเฉลี่ย</div></div>
+        <div class="stat-card"><div class="stat-num c-blue">50</div><div class="stat-label">/เดือน</div></div>
+      </div>
+
+      <div class="wo-card emg" onclick="inspNav('insp-review')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08741</div><div class="wo-time">🚨 5 นาที</div></div>
+        <div class="wo-card-body"><div class="wo-plate">กข 1234 · Toyota Camry</div><div class="wo-desc">เบรคมีเสียงดัง + แผ่นเบรคสึก</div></div>
+        <div class="wo-card-footer"><div class="wo-amount c-red">฿12,450</div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toast('📞 โทรหาศูนย์')">📞</button><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();inspNav('insp-review')">ตรวจสอบ →</button></div></div>
+      </div>
+      <div class="wo-card emg">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08739</div><div class="wo-time">🚨 22 นาที</div></div>
+        <div class="wo-card-body"><div class="wo-plate">ขค 5678 · Honda HR-V</div><div class="wo-desc">เครื่องยนต์มีเสียงผิดปกติ รุนแรง</div></div>
+        <div class="wo-card-footer"><div class="wo-amount c-red">฿7,820</div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toast('📞 โทรหาศูนย์')">📞</button><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();">ตรวจสอบ →</button></div></div>
+      </div>
+      <div class="wo-card emg">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08731</div><div class="wo-time">🚨 45 นาที</div></div>
+        <div class="wo-card-body"><div class="wo-plate">งจ 9900 · Mazda CX-5</div><div class="wo-desc">ระบบเกียร์ขัดข้อง รถสตาร์ทไม่ติด</div></div>
+        <div class="wo-card-footer"><div class="wo-amount c-red">฿22,100</div><div style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toast('📞 โทร')">📞</button><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();">ตรวจสอบ →</button></div></div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: IN SERVICE ── -->
+    <div class="page" id="insp-inservice">
+      <div class="top-bar">
+        <div class="top-title">In Service (87 คัน)</div>
+        <div class="top-sub">ติดตามรถที่อยู่ระหว่างซ่อม</div>
+      </div>
+
+      <div class="search-bar" style="margin-top:10px;"><div class="search-icon">🔍</div><input class="search-input" placeholder="ค้นหา WO, ทะเบียน..."></div>
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-num c-blue">87</div><div class="stat-label">In Service</div></div>
+        <div class="stat-card"><div class="stat-num c-green">58</div><div class="stat-label">คาดเสร็จวันนี้</div></div>
+        <div class="stat-card"><div class="stat-num c-orange">12</div><div class="stat-label">ค้าง > 3 วัน</div></div>
+        <div class="stat-card"><div class="stat-num c-red">5</div><div class="stat-label">ล่าช้า</div></div>
+      </div>
+
+      <div class="wo-card" style="border-left:4px solid var(--blue);">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08741</div><div><span class="badge b-inservice">กำลังซ่อม</span></div></div>
+        <div class="wo-card-body"><div class="wo-plate">กข 1234 · Toyota Camry</div><div class="wo-desc">Toyota รามอินทรา · ฿12,450</div></div>
+        <div class="wo-card-footer"><div style="font-size:11px;">เข้า 18/03</div><div style="font-size:11px;color:var(--green);font-weight:700;">คาดเสร็จวันนี้</div></div>
+      </div>
+      <div class="wo-card" style="border-left:4px solid var(--red);">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08729</div><div><span class="badge b-waiting">รออะไหล่</span></div></div>
+        <div class="wo-card-body"><div class="wo-plate">จช 7711 · Toyota Yaris</div><div class="wo-desc">Toyota รามอินทรา · ฿1,850 · Shock Absorber</div></div>
+        <div class="wo-card-footer"><div style="font-size:11px;">เข้า 15/03</div><div style="font-size:11px;color:var(--red);font-weight:700;">+3 วัน ⚠ คาด 22/03</div></div>
+      </div>
+      <div class="wo-card" style="border-left:4px solid var(--blue);">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08701</div><div><span class="badge b-inservice">กำลังซ่อม</span></div></div>
+        <div class="wo-card-body"><div class="wo-plate">คง 4421 · Honda Civic</div><div class="wo-desc">Toyota รามอินทรา · ฿5,600</div></div>
+        <div class="wo-card-footer"><div style="font-size:11px;">เข้า 17/03</div><div style="font-size:11px;color:var(--green);font-weight:700;">คาดเสร็จวันนี้</div></div>
+      </div>
+
+      <div class="card-footer" style="background:var(--white);border:1px solid var(--border);margin:0 16px;border-radius:0 0 14px 14px;margin-top:-12px;"><a href="#" style="font-size:12px;color:var(--blue);text-decoration:none;font-weight:700;" onclick="event.preventDefault();toast('📋 ดูทั้งหมด 87 คัน')">ดูทั้งหมด (87 คัน) →</a></div>
+    </div>
+
+    <!-- ── PAGE: CHAT LIST ── -->
+    <div class="page" id="insp-chat">
+      <div class="top-bar"><div class="top-row"><div><div class="top-title">ข้อความ</div><div class="top-sub">4 ยังไม่อ่าน</div></div></div></div>
+      <div class="search-bar" style="margin-top:10px;"><div class="search-icon">🔍</div><input class="search-input" placeholder="ค้นหา WO, ศูนย์..."></div>
+
+      <div class="list-item" style="background:var(--red-lt);" onclick="inspNav('insp-chat-detail')"><div class="list-avatar av-red">🚨</div><div class="list-info"><div class="list-name">Toyota รามอินทรา</div><div class="list-preview">แผ่นเบรค OEM ฿4,800/คู่ ยืนยันครับ</div></div><div class="list-meta"><div class="list-time">09:48</div><div class="list-unread">2</div></div></div>
+      <div class="list-item" onclick="inspNav('insp-chat-detail')"><div class="list-avatar av-green">SC</div><div class="list-info"><div class="list-name">Toyota รามอินทรา</div><div class="list-preview">ส่ง QT ใหม่แล้วครับ รบกวนพิจารณา</div></div><div class="list-meta"><div class="list-time">09:30</div><div class="list-unread">1</div></div></div>
+      <div class="list-item" onclick="inspNav('insp-chat-detail')"><div class="list-avatar av-blue">CS</div><div class="list-info"><div class="list-name">CS วิไล ป. (SMAT)</div><div class="list-preview">Emergency เข้าใหม่ WO-08739 ด่วน</div></div><div class="list-meta"><div class="list-time">09:22</div><div class="list-unread">1</div></div></div>
+      <div class="list-item" onclick="inspNav('insp-chat-detail')"><div class="list-avatar av-orange">SC</div><div class="list-info"><div class="list-name">Honda ลาดพร้าว</div><div class="list-preview">ขอสอบถาม Master Rate ชุดช่วงล่าง</div></div><div class="list-meta"><div class="list-time">09:10</div></div></div>
+    </div>
+
+    <!-- ── PAGE: CHAT DETAIL ── -->
+    <div class="page" id="insp-chat-detail">
+      <div class="chat-header">
+        <div class="chat-back" onclick="inspNav('insp-chat')">←</div>
+        <div class="list-avatar av-green" style="width:36px;height:36px;font-size:11px;">SC</div>
+        <div class="chat-h-info"><div class="chat-h-name">Toyota รามอินทรา</div><div class="chat-h-sub">WO-08741 · กข 1234 · Emergency</div></div>
+        <button class="btn btn-primary btn-sm" onclick="inspNav('insp-review')">ดู WO</button>
+      </div>
+      <div class="chat-body" style="background:var(--bg);">
+        <div class="chat-sys">🚨 Emergency Case WO-08741 เปิดแล้ว · 09:41</div>
+        <div class="chat-row me"><div class="chat-bubble bubble-out">ได้รับ QT แล้ว ยอดเกิน 5,000 รบกวนส่งรายละเอียดอะไหล่เพิ่มครับ</div></div>
+        <div class="chat-row"><div class="chat-bubble bubble-in">แผ่นเบรค OEM ฿4,800/คู่ ตามซัพพลายเออร์ ราคาตาม Master Rate Q1/69 ครับ</div></div>
+      </div>
+      <div class="chat-templates">
+        <button class="chat-tpl" onclick="toast('✅ อนุมัติ')">✅ อนุมัติ</button>
+        <button class="chat-tpl" onclick="toast('❌ เกิน Rate')">❌ เกิน Rate</button>
+        <button class="chat-tpl" onclick="toast('📋 รับทราบ')">📋 รับทราบ</button>
+      </div>
+      <div class="chat-input-bar">
+        <input class="chat-input" placeholder="พิมพ์ข้อความ...">
+        <button class="chat-send" onclick="toast('✅ ส่งแล้ว')">➤</button>
+      </div>
+    </div>
+
+    <!-- ── PAGE: MORE ── -->
+    <div class="page" id="insp-more">
+      <div class="top-bar"><div class="top-title">เมนูเพิ่มเติม</div><div class="top-sub">Inspector · สมชาย วีระพงศ์</div></div>
+      <div style="padding:12px 0;">
+        <div class="list-item" onclick="toast('📊 สรุปผลอนุมัติ')"><div class="list-avatar av-green">📊</div><div class="list-info"><div class="list-name">สรุปผลอนุมัติ</div><div class="list-preview">142 อนุมัติ · 4 ปฏิเสธ · วันนี้</div></div></div>
+        <div class="list-item" onclick="toast('⏳ ค้างซ่อม / รออะไหล่')"><div class="list-avatar" style="background:var(--purple-lt);color:var(--purple);">⏳</div><div class="list-info"><div class="list-name">ค้างซ่อม / รออะไหล่</div><div class="list-preview">12 คัน · 2 เกิน 3 วัน</div></div></div>
+        <div class="list-item" onclick="toast('🔀 Partial Approval')"><div class="list-avatar av-blue">🔀</div><div class="list-info"><div class="list-name">Partial Approval</div><div class="list-preview">อนุมัติบางรายการ</div></div></div>
+        <div class="list-item" onclick="toast('🔙 อนุมัติย้อนหลัง')"><div class="list-avatar av-red">🔙</div><div class="list-info"><div class="list-name">อนุมัติย้อนหลัง</div><div class="list-preview">7 รายการรอดำเนินการ</div></div><div class="list-meta"><div style="background:var(--red);color:#fff;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:700;">7</div></div></div>
+        <div class="list-item" onclick="toast('📉 Reject Analytics')"><div class="list-avatar av-orange">📉</div><div class="list-info"><div class="list-name">Reject Analytics</div><div class="list-preview">246 reject เดือนนี้ · 6.7% rate</div></div></div>
+        <div style="height:1px;background:var(--border);margin:8px 16px;"></div>
+        <div class="list-item" onclick="toast('👤 โปรไฟล์')"><div class="list-avatar av-orange">👤</div><div class="list-info"><div class="list-name">โปรไฟล์ของฉัน</div><div class="list-preview">สมชาย วีระพงศ์ · SMAT HQ</div></div></div>
+        <div class="list-item" onclick="toast('⚙️ ตั้งค่า')"><div class="list-avatar" style="background:var(--bg);color:var(--text3);">⚙️</div><div class="list-info"><div class="list-name">ตั้งค่า</div><div class="list-preview">การแจ้งเตือน, ภาษา, ความปลอดภัย</div></div></div>
+      </div>
+    </div>
+
+  </div><!-- end phone-screen -->
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="bnav-item bnav-active-orange" onclick="inspNav('insp-queue')"><div class="bnav-icon">📋</div><div class="bnav-label" style="color:var(--orange);">คิว</div><div class="bnav-badge">18</div></div>
+    <div class="bnav-item" onclick="inspNav('insp-emg')"><div class="bnav-icon">🚨</div><div class="bnav-label">ด่วน</div><div class="bnav-badge" style="background:var(--red);">3</div></div>
+    <div class="bnav-item" onclick="inspNav('insp-inservice')"><div class="bnav-icon">🔧</div><div class="bnav-label">In Service</div></div>
+    <div class="bnav-item" onclick="inspNav('insp-chat')"><div class="bnav-icon">💬</div><div class="bnav-label">แชท</div><div class="bnav-badge">4</div></div>
+    <div class="bnav-item" onclick="inspNav('insp-more')"><div class="bnav-icon">☰</div><div class="bnav-label">เพิ่มเติม</div></div>
+  </div>
+</div>
+
+<script>
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(function(){ t.style.display = 'none'; }, 2500);
+}
+
+function doLogin() {
+  var loginPage = document.getElementById('insp-login');
+  loginPage.style.transition = 'opacity 0.4s ease';
+  loginPage.style.opacity = '0';
+  setTimeout(function(){
+    loginPage.style.display = 'none';
+    var queue = document.getElementById('insp-queue');
+    queue.classList.add('active');
+    queue.style.opacity = '0';
+    queue.style.transition = 'opacity 0.4s ease';
+    setTimeout(function(){ queue.style.opacity = '1'; }, 50);
+  }, 400);
+}
+
+function inspNav(pageId) {
+  var phone = document.getElementById('phone-insp');
+  phone.querySelectorAll('.phone-screen > .page').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById(pageId).classList.add('active');
+  var navItems = phone.querySelectorAll('.bnav-item');
+  navItems.forEach(function(n){ n.classList.remove('bnav-active-orange'); });
+  var navMap = {'insp-queue':0,'insp-emg':1,'insp-inservice':2,'insp-chat':3,'insp-chat-detail':3,'insp-more':4,'insp-review':0};
+  if (navMap[pageId] !== undefined && navItems[navMap[pageId]]) navItems[navMap[pageId]].classList.add('bnav-active-orange');
+  phone.querySelector('.phone-screen').scrollTop = 0;
+}
+
+function showForgotPw() {
+  document.getElementById('insp-forgot-pw').classList.add('active');
+}
+
+function backToLogin() {
+  document.getElementById('insp-forgot-pw').classList.remove('active');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api.js';
+import { useAuthStore } from '../stores/auth.js';
+import { useNavigate } from 'react-router-dom';
+
+interface LoginPayload { email: string; password: string }
+
+export function useLogin() {
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const navigate = useNavigate();
+
+  return useMutation({
+    mutationFn: (payload: LoginPayload) =>
+      api.post('/auth/login', payload).then((r) => r.data.data),
+    onSuccess: (data) => {
+      setAuth(data.accessToken, data.user);
+      // Redirect based on role
+      const routes: Record<string, string> = {
+        cs_officer:      '/cs',
+        inspector:       '/inspector',
+        service_center:  '/service',
+        payment:         '/monitor',
+        admin:           '/admin',
+      };
+      navigate(routes[data.user.role] ?? '/');
+    },
+  });
+}
+
+export function useLogout() {
+  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const navigate = useNavigate();
+
+  return useMutation({
+    mutationFn: () => api.post('/auth/logout').then((r) => r.data),
+    onSuccess: () => {
+      clearAuth();
+      navigate('/login');
+    },
+  });
+}
+
+export function useMe() {
+  const user = useAuthStore((s) => s.user);
+  return useQuery({
+    queryKey: ['me'],
+    queryFn: () => api.get('/auth/me').then((r) => r.data.data),
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+  });
+}

@@ -1,0 +1,29 @@
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { AppShell } from '../../components/layout/AppShell.js';
+import { Sidebar } from '../../components/layout/Sidebar.js';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useInspectorQueue } from '../../hooks/useQuotations.js';
+import { StatCard } from '../../components/ui/StatCard.js';
+import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
+import { Badge } from '../../components/ui/Badge.js';
+import { useNavigate } from 'react-router-dom';
+const navItems = [
+    { id: 'i-queue', icon: '📋', label: 'คิวรออนุมัติ', path: '/inspector/queue' },
+    { id: 'i-history', icon: '📊', label: 'ประวัติการอนุมัติ', path: '/inspector/history' },
+    { id: 'i-messages', icon: '💬', label: 'ข้อความ / Chat', path: '/inspector/messages', badge: 4 },
+];
+export function InspectorDashboard() {
+    const location = useLocation();
+    const isRoot = location.pathname === '/inspector' || location.pathname === '/inspector/';
+    return (_jsxs(AppShell, { children: [_jsx(Sidebar, { title: "Inspector Portal", subtitle: "Quality Control", markText: "IN", markClass: "bg-smat-orange-lt text-smat-orange", navItems: navItems, activeClass: "bg-smat-orange-lt text-smat-orange" }), _jsx("main", { className: "flex-1 p-7 overflow-x-hidden min-w-0", children: isRoot ? _jsx(InspectorOverview, {}) : _jsx(Outlet, {}) })] }));
+}
+function InspectorOverview() {
+    const navigate = useNavigate();
+    const { data: queue = [], isLoading } = useInspectorQueue();
+    const emergency = queue.filter((q) => q.emergency_flag);
+    const normal = queue.filter((q) => !q.emergency_flag && Number(q.grand_total) > 5000);
+    const autoApprove = queue.filter((q) => !q.emergency_flag && Number(q.grand_total) <= 5000);
+    return (_jsxs(_Fragment, { children: [_jsx("h1", { className: "font-display text-xl font-bold text-smat-text mb-1", children: "Inspector \u2014 \u0E04\u0E34\u0E27\u0E2D\u0E19\u0E38\u0E21\u0E31\u0E15\u0E34" }), _jsx("p", { className: "text-[13px] text-smat-text2 mb-5", children: "\u0E43\u0E1A\u0E40\u0E2A\u0E19\u0E2D\u0E23\u0E32\u0E04\u0E32\u0E17\u0E35\u0E48\u0E23\u0E2D\u0E01\u0E32\u0E23\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A" }), _jsxs("div", { className: "grid grid-cols-4 gap-3.5 mb-5", children: [_jsx(StatCard, { label: "\u0E23\u0E2D\u0E2D\u0E19\u0E38\u0E21\u0E31\u0E15\u0E34\u0E17\u0E31\u0E49\u0E07\u0E2B\u0E21\u0E14", value: queue.length, color: "orange" }), _jsx(StatCard, { label: "Emergency", value: emergency.length, color: "red" }), _jsx(StatCard, { label: "> \u0E3F5,000", value: normal.length, color: "purple" }), _jsx(StatCard, { label: "\u2264 \u0E3F5,000 (Auto)", value: autoApprove.length, color: "green" })] }), emergency.length > 0 && (_jsxs("div", { className: "mb-4 p-3 bg-red-50 border border-red-200 rounded-[8px] text-[12px] font-semibold text-smat-red mb-4", children: ["\uD83D\uDEA8 \u0E21\u0E35 ", emergency.length, " \u0E23\u0E32\u0E22\u0E01\u0E32\u0E23 Emergency \u0E23\u0E2D\u0E01\u0E32\u0E23\u0E2D\u0E19\u0E38\u0E21\u0E31\u0E15\u0E34\u0E14\u0E48\u0E27\u0E19"] })), _jsxs(Card, { children: [_jsx(CardHeader, { title: "\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E23\u0E2D\u0E2D\u0E19\u0E38\u0E21\u0E31\u0E15\u0E34" }), _jsx(CardBody, { className: "p-0", children: isLoading ? (_jsx("div", { className: "p-8 text-center text-smat-text3 text-[13px]", children: "\u0E01\u0E33\u0E25\u0E31\u0E07\u0E42\u0E2B\u0E25\u0E14..." })) : queue.length === 0 ? (_jsx("div", { className: "p-8 text-center text-smat-text3 text-[13px]", children: "\u0E44\u0E21\u0E48\u0E21\u0E35\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23\u0E23\u0E2D\u0E2D\u0E19\u0E38\u0E21\u0E31\u0E15\u0E34 \u2713" })) : (_jsxs("table", { className: "w-full border-collapse", children: [_jsx("thead", { children: _jsx("tr", { className: "bg-smat-bg border-b border-smat-border", children: ['WO Number', 'ทะเบียน', 'ประเภท', 'ศูนย์', 'ยอดรวม', 'AI%', 'เวลา', ''].map(h => (_jsx("th", { className: "px-4 py-2.5 text-left text-[10px] font-bold text-smat-text3 uppercase tracking-wider", children: h }, h))) }) }), _jsx("tbody", { children: queue.map((qt) => (_jsxs("tr", { className: `border-b border-smat-border last:border-0 hover:bg-smat-bg ${qt.emergency_flag ? 'bg-red-50' : ''}`, children: [_jsx("td", { className: "px-4 py-3 font-mono text-[12px] text-smat-blue font-semibold", children: qt.wo_number }), _jsx("td", { className: "px-4 py-3 text-[12px] font-semibold", children: qt.plate }), _jsx("td", { className: "px-4 py-3", children: qt.emergency_flag
+                                                    ? _jsx(Badge, { variant: "red", children: "\uD83D\uDEA8 Emergency" })
+                                                    : _jsx(Badge, { variant: "blue", children: qt.service_type }) }), _jsx("td", { className: "px-4 py-3 text-[12px] text-smat-text2", children: qt.center_name ?? '—' }), _jsx("td", { className: "px-4 py-3 font-mono text-[13px] font-bold", children: _jsxs("span", { className: Number(qt.grand_total) > 5000 ? 'text-smat-orange' : 'text-smat-green', children: ["\u0E3F", Number(qt.grand_total).toLocaleString()] }) }), _jsx("td", { className: "px-4 py-3 font-mono text-[11px] text-smat-teal", children: qt.ai_confidence ? `${qt.ai_confidence}%` : '—' }), _jsx("td", { className: "px-4 py-3 font-mono text-[10px] text-smat-text3", children: new Date(qt.created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) }), _jsx("td", { className: "px-4 py-3", children: _jsx("button", { onClick: () => navigate(`/inspector/review/${qt.id}`), className: "px-3 py-1.5 text-[11px] font-bold bg-smat-orange-lt text-smat-orange border border-yellow-300 rounded-[6px] hover:bg-smat-orange hover:text-white transition-all", children: "\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A \u2192" }) })] }, qt.id))) })] })) })] })] }));
+}

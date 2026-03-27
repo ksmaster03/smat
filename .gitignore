@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Environment variables (never commit)
+.env
+.env.local
+*.env.local
+server/.env
+client/.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Claude settings
+.claude/
+
+# Scratch / prototype files (pre-project)
+_*.html
+_*.txt
+_*.csv
+sumitomo_mobile_inspector.html
+sumitomo_mobile_service_center.html
+sumitomo_mobile_v1.html
+sumitomo_web_v13.html
+fresheyemark.webp
+megazip_*.py
+megazip_*.csv
+megazip_*.txt
+partsouq_*.py
+partsouq_*.csv
+visited_urls.txt
+_sitemap.xml
+_robots.txt
+_debug*
+
+# Docker (using local PG instead)
+docker-compose.yml

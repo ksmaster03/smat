@@ -1,0 +1,32 @@
+import { AppShell } from '../../components/layout/AppShell.js';
+import { Sidebar, type NavItem } from '../../components/layout/Sidebar.js';
+import { Outlet } from 'react-router-dom';
+import { useBadges } from '../../hooks/useBadges.js';
+
+export function CsDashboard() {
+  const { data: badges } = useBadges();
+
+  const navItems: NavItem[] = [
+    { id: 'c-sf-inbox', icon: '📥', label: 'WO จาก Salesforce',     path: '/cs/inbox',    badge: badges?.wo_inbox },
+    { id: 'c-track',    icon: '📍', label: 'ตรวจสอบสถานะใบงาน',     path: '/cs/track' },
+    { id: 'c-loaner',   icon: '🚗', label: 'รถสำรอง (Loaner)',       path: '/cs/loaner' },
+    { id: 'c-messages', icon: '💬', label: 'ข้อความ / Chat',          path: '/cs/messages', badge: badges?.unread_messages },
+    { id: 'c-history',  icon: '📋', label: 'ประวัติใบงาน',           path: '/cs/history' },
+  ];
+
+  return (
+    <AppShell>
+      <Sidebar
+        title="Customer Service"
+        subtitle="CS Portal"
+        markText="CS"
+        markClass="bg-smat-blue-lt text-smat-blue"
+        navItems={navItems}
+        activeClass="bg-smat-blue-lt text-smat-blue"
+      />
+      <main className="flex-1 p-7 overflow-x-hidden min-w-0">
+        <Outlet />
+      </main>
+    </AppShell>
+  );
+}

@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SMAT Mobile — Service Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f5f6fa; --white:#ffffff; --border:#e8eaf0; --border2:#d4d8e8;
+  --text:#1a1f36; --text2:#5a6080; --text3:#9aa0be;
+  --blue:#1557d0; --blue-lt:#eef3ff; --blue-md:#dde8ff;
+  --green:#0d9455; --green-lt:#edfaf3;
+  --red:#d93848; --red-lt:#fff0f1;
+  --orange:#d97706; --orange-lt:#fffbeb;
+  --purple:#6d28d9; --purple-lt:#f5f3ff;
+  --teal:#0891b2; --teal-lt:#ecfeff;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);font-size:14px;overflow-x:hidden;-webkit-font-smoothing:antialiased;}
+.mono{font-family:'IBM Plex Mono',monospace;}
+
+/* ══ PHONE FRAME ══ */
+.phone-frame{width:393px;height:852px;margin:20px auto;border-radius:44px;border:6px solid #1a1f36;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 20px 80px rgba(0,0,0,.25),0 0 0 2px #3a3f56;}
+.phone-notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:126px;height:34px;background:#1a1f36;border-radius:0 0 20px 20px;z-index:100;}
+.phone-screen{height:100%;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch;}
+.phone-screen::-webkit-scrollbar{display:none;}
+
+/* ══ STATUS BAR ══ */
+.status-bar{height:54px;padding:34px 20px 0;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;position:sticky;top:0;z-index:90;background:var(--white);}
+.sb-time{font-weight:700;font-size:15px;}
+.sb-icons{display:flex;gap:5px;font-size:11px;align-items:center;}
+
+/* ══ TOP BAR ══ */
+.top-bar{padding:10px 20px 12px;background:var(--white);border-bottom:1px solid var(--border);position:sticky;top:54px;z-index:80;}
+.top-title{font-size:20px;font-weight:800;color:var(--text);}
+.top-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+.top-row{display:flex;align-items:center;justify-content:space-between;}
+.top-right{display:flex;gap:8px;align-items:center;}
+.top-icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--white);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;position:relative;}
+.top-badge{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;background:var(--red);color:#fff;font-size:9px;font-weight:800;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid var(--white);}
+
+/* ══ CONTENT ══ */
+.content-area{padding:0 0 90px;}
+.pad{padding:0 16px;}
+.mb-8{margin-bottom:8px;} .mb-12{margin-bottom:12px;} .mb-16{margin-bottom:16px;} .mb-20{margin-bottom:20px;}
+
+/* ══ STAT CARDS ══ */
+.stats-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px;margin-bottom:16px;}
+.stat-card{background:var(--white);border-radius:14px;padding:14px 16px;border:1px solid var(--border);}
+.stat-num{font-size:26px;font-weight:800;font-family:'IBM Plex Mono',monospace;}
+.stat-label{font-size:11px;color:var(--text2);margin-top:2px;font-weight:600;}
+.stat-delta{font-size:10px;margin-top:3px;font-weight:600;}
+.c-blue{color:var(--blue);} .c-green{color:var(--green);} .c-red{color:var(--red);} .c-orange{color:var(--orange);} .c-teal{color:var(--teal);}
+.delta-up{color:var(--green);}
+
+/* ══ ALERT ══ */
+.alert{margin:0 16px 12px;padding:12px 14px;border-radius:12px;display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.5;}
+.alert-blue{background:var(--blue-lt);color:var(--blue);border:1px solid var(--blue-md);}
+.alert-orange{background:var(--orange-lt);color:#92400e;border:1px solid #fde68a;}
+.alert-red{background:var(--red-lt);color:var(--red);border:1px solid #fecaca;}
+.alert-green{background:var(--green-lt);color:#065f46;border:1px solid #a7f3d0;}
+.alert-icon{font-size:16px;flex-shrink:0;margin-top:-1px;}
+
+/* ══ CARDS ══ */
+.card{background:var(--white);border-radius:14px;border:1px solid var(--border);margin:0 16px 12px;overflow:hidden;}
+.card-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:14px;font-weight:800;}
+.card-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+.card-body{padding:14px 16px;}
+.card-footer{padding:10px 16px;border-top:1px solid var(--border);text-align:center;}
+
+/* ══ BADGES ══ */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:10px;font-weight:700;white-space:nowrap;}
+.b-pending{background:var(--orange-lt);color:var(--orange);}
+.b-approved{background:var(--green-lt);color:var(--green);}
+.b-rejected{background:var(--red-lt);color:var(--red);}
+.b-inservice{background:var(--blue-lt);color:var(--blue);}
+.b-waiting{background:var(--purple-lt);color:var(--purple);}
+.b-emg{background:var(--red);color:#fff;}
+
+/* ══ WO CARDS (mobile) ══ */
+.wo-card{background:var(--white);border-radius:14px;border:1px solid var(--border);margin:0 16px 10px;overflow:hidden;cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.wo-card:active{transform:scale(.98);background:var(--bg);}
+.wo-card-top{padding:14px 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;}
+.wo-id{font-size:12px;font-weight:700;color:var(--blue);font-family:'IBM Plex Mono',monospace;}
+.wo-time{font-size:10px;color:var(--text3);}
+.wo-card-body{padding:0 16px 12px;}
+.wo-plate{font-size:16px;font-weight:800;margin-bottom:2px;}
+.wo-desc{font-size:12px;color:var(--text2);margin-bottom:8px;}
+.wo-card-footer{padding:10px 16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.wo-amount{font-size:18px;font-weight:800;font-family:'IBM Plex Mono',monospace;}
+.wo-card.emg{border-left:4px solid var(--red);background:var(--red-lt);}
+.wo-card.high{border-left:4px solid var(--orange);}
+.wo-card.low{border-left:4px solid var(--green);}
+
+/* ══ SECTION TITLE ══ */
+.section-title{padding:16px 16px 8px;font-size:13px;font-weight:800;color:var(--text2);display:flex;align-items:center;gap:6px;}
+.section-count{background:var(--red);color:#fff;padding:1px 7px;border-radius:8px;font-size:10px;font-weight:800;}
+
+/* ══ LIST ITEMS ══ */
+.list-item{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--white);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.list-item:active{background:var(--bg);}
+.list-avatar{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;flex-shrink:0;}
+.av-blue{background:var(--blue-lt);color:var(--blue);}
+.av-green{background:var(--green-lt);color:var(--green);}
+.av-red{background:var(--red-lt);color:var(--red);}
+.av-orange{background:var(--orange-lt);color:var(--orange);}
+.list-info{flex:1;min-width:0;}
+.list-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.list-preview{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+.list-meta{text-align:right;flex-shrink:0;}
+.list-time{font-size:10px;color:var(--text3);font-weight:600;}
+.list-unread{width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:4px;margin-left:auto;}
+
+/* ══ BUTTONS ══ */
+.btn{padding:10px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;border:none;font-family:'Sarabun',sans-serif;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-success{background:var(--green);color:#fff;}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-ghost{background:var(--bg);color:var(--text2);border:1px solid var(--border);}
+.btn-full{width:100%;display:block;text-align:center;}
+.btn-sm{padding:7px 12px;font-size:11px;}
+.btn-group{display:flex;gap:8px;padding:0 16px;margin-bottom:12px;}
+.btn-group .btn{flex:1;text-align:center;}
+
+/* ══ FORMS ══ */
+.form-group{margin-bottom:14px;}
+.form-label{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;}
+.form-input{width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Sarabun',sans-serif;color:var(--text);background:var(--white);outline:none;transition:border .15s;}
+.form-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,87,208,.1);}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%239aa0be' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;}
+
+/* ══ UPLOAD ZONE ══ */
+.upload-zone{border:2px dashed var(--border2);border-radius:14px;padding:28px 16px;text-align:center;background:var(--bg);cursor:pointer;transition:all .2s;}
+.upload-zone:active{border-color:var(--blue);background:var(--blue-lt);}
+.upload-icon{font-size:36px;margin-bottom:8px;}
+.upload-text{font-size:13px;font-weight:700;color:var(--text);}
+.upload-sub{font-size:11px;color:var(--text3);margin-top:3px;}
+.upload-or{margin:10px 0;font-size:11px;color:var(--text3);}
+.camera-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:10px;background:var(--blue);color:#fff;font-size:13px;font-weight:700;border:none;cursor:pointer;}
+
+/* ══ STATUS BUTTONS ══ */
+.status-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:0 16px;margin-bottom:16px;}
+.status-btn{background:var(--white);border:2px solid var(--border);border-radius:14px;padding:16px 10px;text-align:center;cursor:pointer;transition:all .15s;}
+.status-btn:active{transform:scale(.95);}
+.status-btn .sb-icon{font-size:28px;margin-bottom:6px;}
+.status-btn .sb-label{font-size:12px;font-weight:800;color:var(--text);}
+.status-btn .sb-desc{font-size:10px;color:var(--text3);margin-top:2px;}
+.status-btn.sb-is:active{border-color:var(--blue);background:var(--blue-lt);}
+.status-btn.sb-fin:active{border-color:var(--green);background:var(--green-lt);}
+.status-btn.sb-wait:active{border-color:var(--orange);background:var(--orange-lt);}
+
+/* ══ QT REVIEW ══ */
+.qt-item{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);}
+.qt-check{width:24px;height:24px;border-radius:7px;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;font-weight:800;}
+.qt-check.qc-pass{background:var(--green-lt);border-color:var(--green);color:var(--green);}
+.qt-check.qc-warn{background:var(--orange-lt);border-color:var(--orange);color:var(--orange);}
+.qt-info{flex:1;min-width:0;}
+.qt-name{font-size:13px;font-weight:600;}
+.qt-detail{font-size:10px;color:var(--text3);margin-top:1px;}
+.qt-price{font-size:14px;font-weight:800;font-family:'IBM Plex Mono',monospace;text-align:right;flex-shrink:0;}
+
+/* ══ TIMELINE ══ */
+.timeline{padding:16px 16px 16px 36px;position:relative;}
+.timeline::before{content:'';position:absolute;left:26px;top:16px;bottom:16px;width:2px;background:var(--border);}
+.tl-item{position:relative;padding-bottom:18px;}
+.tl-item:last-child{padding-bottom:0;}
+.tl-dot{position:absolute;left:-16px;top:2px;width:12px;height:12px;border-radius:50%;border:2px solid var(--border);background:var(--white);}
+.tl-done{background:var(--green);border-color:var(--green);}
+.tl-current{background:var(--blue);border-color:var(--blue);box-shadow:0 0 0 4px rgba(21,87,208,.15);}
+.tl-pending{background:var(--white);border-color:var(--border2);}
+.tl-title{font-size:12px;font-weight:700;}
+.tl-desc{font-size:11px;color:var(--text2);margin-top:1px;}
+.tl-time{font-size:10px;color:var(--text3);margin-top:1px;font-family:'IBM Plex Mono',monospace;}
+
+/* ══ TABS (in-page) ══ */
+.tab-bar{display:flex;gap:0;border-bottom:2px solid var(--border);margin:0 16px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.tab-bar::-webkit-scrollbar{display:none;}
+.tab-item{padding:10px 16px;font-size:12px;font-weight:700;color:var(--text3);white-space:nowrap;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;flex-shrink:0;}
+.tab-item.tab-active{color:var(--blue);border-bottom-color:var(--blue);}
+
+/* ══ CHAT (mobile) ══ */
+.chat-header{padding:12px 16px;background:var(--white);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.chat-back{font-size:18px;cursor:pointer;padding:4px;}
+.chat-h-info{flex:1;}
+.chat-h-name{font-size:14px;font-weight:700;}
+.chat-h-sub{font-size:10px;color:var(--text3);}
+.chat-body{padding:16px;display:flex;flex-direction:column;gap:10px;min-height:300px;}
+.chat-row{display:flex;gap:8px;max-width:85%;}
+.chat-row.me{margin-left:auto;flex-direction:row-reverse;}
+.chat-bubble{padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.5;}
+.bubble-in{background:var(--bg);border-bottom-left-radius:4px;}
+.bubble-out{background:var(--blue);color:#fff;border-bottom-right-radius:4px;}
+.chat-time{font-size:9px;color:var(--text3);margin-top:3px;}
+.chat-sys{text-align:center;font-size:10px;color:var(--text3);padding:4px 12px;background:var(--bg);border-radius:8px;align-self:center;max-width:90%;}
+.chat-input-bar{padding:10px 16px;background:var(--white);border-top:1px solid var(--border);display:flex;gap:8px;align-items:flex-end;}
+.chat-input{flex:1;padding:10px 14px;border:1.5px solid var(--border);border-radius:20px;font-size:13px;font-family:'Sarabun',sans-serif;outline:none;resize:none;max-height:80px;}
+.chat-send{width:40px;height:40px;border-radius:20px;background:var(--blue);color:#fff;border:none;font-size:16px;cursor:pointer;flex-shrink:0;}
+.chat-templates{display:flex;gap:6px;padding:8px 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.chat-templates::-webkit-scrollbar{display:none;}
+.chat-tpl{padding:6px 12px;border-radius:16px;background:var(--blue-lt);color:var(--blue);font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer;border:none;font-family:'Sarabun',sans-serif;}
+
+/* ══ BOTTOM NAV ══ */
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:393px;height:68px;background:var(--white);border-top:1px solid var(--border);display:flex;padding:6px 0 calc(6px + var(--safe-b));z-index:90;}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative;}
+.bnav-icon{font-size:20px;line-height:1;}
+.bnav-label{font-size:9px;font-weight:700;color:var(--text3);}
+.bnav-item.bnav-active .bnav-label{color:var(--green);}
+.bnav-badge{position:absolute;top:2px;right:calc(50% - 18px);min-width:16px;height:16px;background:var(--red);color:#fff;font-size:9px;font-weight:800;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+
+/* ══ SEARCH BAR ══ */
+.search-bar{margin:0 16px 12px;position:relative;}
+.search-input{width:100%;padding:10px 14px 10px 36px;border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-family:'Sarabun',sans-serif;background:var(--white);outline:none;}
+.search-input:focus{border-color:var(--blue);}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text3);}
+
+/* ══ DETAIL META ══ */
+.meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px;margin-bottom:14px;}
+.meta-item{}
+.meta-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.3px;}
+.meta-value{font-size:13px;font-weight:600;color:var(--text);margin-top:1px;}
+
+/* ══ PULL REFRESH ══ */
+.pull-indicator{text-align:center;padding:8px;font-size:11px;color:var(--text3);display:none;}
+
+/* ══ TOAST ══ */
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#1a1f36;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:600;z-index:9999;display:none;max-width:360px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.25);}
+
+/* ══ PAGES ══ */
+.page{display:none;}
+.page.active{display:block;}
+
+/* ══ EMPTY STATE ══ */
+.empty-state{text-align:center;padding:40px 20px;}
+.empty-icon{font-size:48px;margin-bottom:12px;}
+.empty-text{font-size:14px;font-weight:700;color:var(--text2);}
+.empty-sub{font-size:12px;color:var(--text3);margin-top:4px;}
+
+/* ══ SWIPE HINT ══ */
+.swipe-hint{font-size:10px;color:var(--text3);text-align:center;padding:4px;margin-top:-4px;margin-bottom:8px;}
+
+/* ══════════════════════════════════════════
+   LOGIN PAGE STYLES
+══════════════════════════════════════════ */
+.login-page{position:absolute;top:0;left:0;right:0;bottom:0;z-index:200;background:var(--white);display:flex;flex-direction:column;transition:opacity .4s ease;}
+.login-page.hidden{opacity:0;pointer-events:none;}
+
+.login-header{background:linear-gradient(135deg, #1557d0 0%, #0d3b8f 50%, #092a6b 100%);padding:54px 24px 28px;text-align:center;position:relative;}
+.login-header::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:126px;height:34px;background:#1a1f36;border-radius:0 0 20px 20px;z-index:100;}
+.login-logo{width:56px;height:56px;border-radius:16px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff;margin:0 auto 12px;backdrop-filter:blur(10px);border:2px solid rgba(255,255,255,.2);}
+.login-brand{font-size:18px;font-weight:800;color:#fff;letter-spacing:.5px;}
+.login-role{font-size:12px;color:rgba(255,255,255,.7);margin-top:4px;font-weight:600;}
+
+.login-form{flex:1;padding:28px 24px 16px;overflow-y:auto;}
+.login-form-title{font-size:16px;font-weight:800;color:var(--text);margin-bottom:4px;}
+.login-form-sub{font-size:12px;color:var(--text3);margin-bottom:20px;}
+
+.login-field{margin-bottom:16px;}
+.login-field label{display:block;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.login-field input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Sarabun',sans-serif;color:var(--text);background:var(--white);outline:none;transition:border .15s;}
+.login-field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(13,148,85,.1);}
+
+.login-remember{display:flex;align-items:center;gap:8px;margin-bottom:20px;cursor:pointer;}
+.login-remember input[type="checkbox"]{width:18px;height:18px;accent-color:var(--green);cursor:pointer;}
+.login-remember span{font-size:13px;color:var(--text2);font-weight:500;}
+
+.login-btn{width:100%;padding:14px;border:none;border-radius:12px;background:var(--green);color:#fff;font-size:15px;font-weight:800;font-family:'Sarabun',sans-serif;cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.login-btn:active{transform:scale(.97);background:#0a7a44;}
+
+.login-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text3);font-size:11px;font-weight:600;}
+.login-divider::before,.login-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+.sso-row{display:flex;gap:10px;margin-bottom:16px;}
+.sso-btn{flex:1;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--white);font-size:13px;font-weight:700;font-family:'Sarabun',sans-serif;cursor:pointer;text-align:center;color:var(--text);transition:all .15s;-webkit-tap-highlight-color:transparent;}
+.sso-btn:active{background:var(--bg);transform:scale(.97);}
+
+.login-forgot{text-align:center;margin-bottom:16px;}
+.login-forgot a{color:var(--blue);font-size:13px;font-weight:600;text-decoration:none;}
+.login-forgot a:hover{text-decoration:underline;}
+
+.login-footer{text-align:center;padding:12px 24px 20px;}
+.login-footer-text{font-size:10px;color:var(--text3);line-height:1.6;}
+
+/* ══ FORGOT PASSWORD PAGE ══ */
+.forgot-page{position:absolute;top:0;left:0;right:0;bottom:0;z-index:210;background:var(--white);display:none;flex-direction:column;}
+.forgot-page.active{display:flex;}
+
+.forgot-header{padding:54px 16px 12px;display:flex;align-items:center;gap:10px;background:var(--white);border-bottom:1px solid var(--border);position:relative;}
+.forgot-header::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:126px;height:34px;background:#1a1f36;border-radius:0 0 20px 20px;z-index:100;}
+.forgot-back{font-size:20px;cursor:pointer;padding:4px 8px;color:var(--text);-webkit-tap-highlight-color:transparent;}
+.forgot-title{font-size:18px;font-weight:800;color:var(--text);}
+
+.forgot-body{flex:1;padding:28px 24px;overflow-y:auto;}
+.forgot-icon{text-align:center;font-size:48px;margin-bottom:16px;}
+.forgot-heading{font-size:18px;font-weight:800;color:var(--text);text-align:center;margin-bottom:8px;}
+.forgot-sub{font-size:13px;color:var(--text2);text-align:center;line-height:1.6;margin-bottom:28px;}
+
+.forgot-field{margin-bottom:20px;}
+.forgot-field label{display:block;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.forgot-field input{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:'Sarabun',sans-serif;color:var(--text);background:var(--white);outline:none;transition:border .15s;}
+.forgot-field input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(13,148,85,.1);}
+
+.forgot-btn{width:100%;padding:14px;border:none;border-radius:12px;background:var(--green);color:#fff;font-size:15px;font-weight:800;font-family:'Sarabun',sans-serif;cursor:pointer;transition:all .15s;margin-bottom:20px;}
+.forgot-btn:active{transform:scale(.97);background:#0a7a44;}
+</style>
+</head>
+<body>
+
+<!-- ══ TOAST ══ -->
+<div class="toast" id="toast"></div>
+
+<!-- ══ TITLE ══ -->
+<div style="text-align:center;padding:20px 20px 0;">
+  <div style="font-size:18px;font-weight:800;color:var(--green);">&#128295; SMAT Mobile — Service Center</div>
+</div>
+
+<!-- ══ PHONE FRAME ══ -->
+<div class="phone-frame" id="phone-svc">
+  <div class="phone-notch"></div>
+  <div class="phone-screen">
+
+    <!-- ══════════════════════════════════════
+         LOGIN PAGE
+    ══════════════════════════════════════ -->
+    <div class="login-page" id="svc-login">
+      <div class="login-header">
+        <div class="login-logo">SM</div>
+        <div class="login-brand">SMAT Workflow Portal</div>
+        <div class="login-role">Service Center Mobile</div>
+      </div>
+      <div class="login-form">
+        <div class="login-form-title">เข้าสู่ระบบ</div>
+        <div class="login-form-sub">กรอกข้อมูลเพื่อเข้าใช้งานระบบ Service Center</div>
+
+        <div class="login-field">
+          <label>Email / Employee ID</label>
+          <input type="email" value="service@toyota-ramintra.co.th" id="login-email">
+        </div>
+
+        <div class="login-field">
+          <label>Password</label>
+          <input type="password" value="12345678" id="login-password">
+        </div>
+
+        <label class="login-remember">
+          <input type="checkbox" checked>
+          <span>&#3592;&#3604;&#3592;&#3635;&#3585;&#3634;&#3619;&#3648;&#3586;&#3657;&#3634;&#3626;&#3641;&#3656;&#3619;&#3632;&#3610;&#3610;</span>
+        </label>
+
+        <button class="login-btn" onclick="doLogin()">&#3648;&#3586;&#3657;&#3634;&#3626;&#3641;&#3656;&#3619;&#3632;&#3610;&#3610;</button>
+
+        <div class="login-divider">&#3627;&#3619;&#3639;&#3629;&#3648;&#3586;&#3657;&#3634;&#3626;&#3641;&#3656;&#3619;&#3632;&#3610;&#3610;&#3604;&#3657;&#3623;&#3618;</div>
+
+        <div class="sso-row">
+          <button class="sso-btn" onclick="toast('&#128279; Redirect ไป Google SSO...')">G&nbsp;&nbsp;Google</button>
+          <button class="sso-btn" onclick="toast('&#128279; Redirect ไป Microsoft SSO...')">M&nbsp;&nbsp;Microsoft</button>
+        </div>
+
+        <div class="login-forgot">
+          <a href="#" onclick="event.preventDefault();showForgotPw()">&#3621;&#3639;&#3617;&#3619;&#3627;&#3633;&#3626;&#3612;&#3656;&#3634;&#3609;?</a>
+        </div>
+      </div>
+      <div class="login-footer">
+        <div class="login-footer-text">SMAT Workflow Portal v2.0 · Sumitomo Leasing TH<br>&#3619;&#3629;&#3591;&#3619;&#3633;&#3610; SSO · MFA · AWS Security</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         FORGOT PASSWORD PAGE
+    ══════════════════════════════════════ -->
+    <div class="forgot-page" id="svc-forgot-pw">
+      <div class="forgot-header">
+        <div class="forgot-back" onclick="backToLogin()">&#8592;</div>
+        <div class="forgot-title">&#3621;&#3639;&#3617;&#3619;&#3627;&#3633;&#3626;&#3612;&#3656;&#3634;&#3609;</div>
+      </div>
+      <div class="forgot-body">
+        <div class="forgot-icon">&#128274;</div>
+        <div class="forgot-heading">&#3621;&#3639;&#3617;&#3619;&#3627;&#3633;&#3626;&#3612;&#3656;&#3634;&#3609;</div>
+        <div class="forgot-sub">&#3585;&#3619;&#3629;&#3585;&#3629;&#3637;&#3648;&#3617;&#3621;&#3607;&#3637;&#3656;&#3621;&#3591;&#3607;&#3632;&#3648;&#3610;&#3637;&#3618;&#3609; &#3619;&#3632;&#3610;&#3610;&#3592;&#3632;&#3626;&#3656;&#3591;&#3621;&#3636;&#3591;&#3585;&#3660;&#3619;&#3637;&#3648;&#3595;&#3655;&#3605;&#3619;&#3627;&#3633;&#3626;&#3612;&#3656;&#3634;&#3609;&#3651;&#3627;&#3657;</div>
+
+        <div class="forgot-field">
+          <label>Email</label>
+          <input type="email" placeholder="your-email@company.co.th" id="forgot-email">
+        </div>
+
+        <button class="forgot-btn" onclick="toast('&#9989; ส่งลิงก์รีเซ็ตแล้ว — กรุณาตรวจสอบอีเมล')">&#3626;&#3656;&#3591;&#3621;&#3636;&#3591;&#3585;&#3660;&#3619;&#3637;&#3648;&#3595;&#3655;&#3605;</button>
+
+        <div class="alert alert-green" style="margin:0;">
+          <div class="alert-icon">&#9993;&#65039;</div>
+          <div>&#3619;&#3632;&#3610;&#3610;&#3592;&#3632;&#3626;&#3656;&#3591; Email &#3616;&#3634;&#3618;&#3651;&#3609; 1 &#3609;&#3634;&#3607;&#3637; — &#3585;&#3619;&#3640;&#3603;&#3634;&#3605;&#3619;&#3623;&#3592;&#3626;&#3629;&#3610;&#3585;&#3621;&#3656;&#3629;&#3591;&#3592;&#3604;&#3627;&#3617;&#3634;&#3618;</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <div class="sb-time">09:46</div>
+      <div class="sb-icons">&#128246; &nbsp;&#128225; &nbsp;&#128267; 92%</div>
+    </div>
+
+    <!-- ── PAGE: DASHBOARD ── -->
+    <div class="page" id="svc-dash">
+      <div class="top-bar">
+        <div class="top-row">
+          <div>
+            <div class="top-title">&#3616;&#3634;&#3614;&#3619;&#3623;&#3617;&#3623;&#3633;&#3609;&#3609;&#3637;&#3657;</div>
+            <div class="top-sub">Toyota &#3619;&#3634;&#3617;&#3629;&#3636;&#3609;&#3607;&#3619;&#3634; · 18 &#3617;&#3637;.&#3588;. 69</div>
+          </div>
+          <div class="top-right">
+            <div class="top-icon-btn" onclick="toast('&#128276; การแจ้งเตือน')">&#128276;<div class="top-badge">3</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pull-indicator">&#8595; &#3604;&#3638;&#3591;&#3621;&#3591;&#3648;&#3614;&#3639;&#3656;&#3629;&#3619;&#3637;&#3648;&#3615;&#3619;&#3594;</div>
+
+      <div class="alert alert-orange" style="margin-top:12px;">
+        <div class="alert-icon">&#9888;&#65039;</div>
+        <div>&#3617;&#3637; 3 &#3651;&#3610;&#3591;&#3634;&#3609;&#3619;&#3629;&#3626;&#3656;&#3591;&#3651;&#3610;&#3648;&#3626;&#3609;&#3629;&#3619;&#3634;&#3588;&#3634; &#3649;&#3621;&#3632; 2 &#3588;&#3633;&#3609;&#3619;&#3629;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-num c-orange">3</div><div class="stat-label">&#3619;&#3629;&#3626;&#3656;&#3591; QT</div></div>
+        <div class="stat-card"><div class="stat-num c-blue">87</div><div class="stat-label">In Service</div></div>
+        <div class="stat-card"><div class="stat-num c-green">142</div><div class="stat-label">&#3648;&#3626;&#3619;&#3655;&#3592;&#3623;&#3633;&#3609;&#3609;&#3637;&#3657;</div><div class="stat-delta delta-up">&#9650; +8</div></div>
+        <div class="stat-card"><div class="stat-num c-red">2</div><div class="stat-label">&#3588;&#3657;&#3634;&#3591;&#3595;&#3656;&#3629;&#3617;</div></div>
+      </div>
+
+      <div class="section-title">&#3651;&#3610;&#3591;&#3634;&#3609;&#3623;&#3633;&#3609;&#3609;&#3637;&#3657;</div>
+
+      <div class="wo-card emg" onclick="svcNav('svc-wo-detail')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08741</div><div><span class="badge b-emg">Emergency</span></div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">&#3585;&#3586; 1234 · Toyota Camry</div>
+          <div class="wo-desc">&#3648;&#3610;&#3619;&#3588;&#3617;&#3637;&#3648;&#3626;&#3637;&#3618;&#3591;&#3604;&#3633;&#3591; + &#3649;&#3612;&#3656;&#3609;&#3648;&#3610;&#3619;&#3588;&#3626;&#3638;&#3585;</div>
+          <div style="display:flex;gap:6px;"><span class="badge b-approved">QT &#3626;&#3656;&#3591;&#3649;&#3621;&#3657;&#3623;</span><span class="badge b-inservice">In Service</span></div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount c-blue">&#3647;12,450</div><div style="font-size:11px;color:var(--text3);">&#3649;&#3605;&#3632;&#3648;&#3614;&#3639;&#3656;&#3629;&#3604;&#3641; &#8594;</div></div>
+      </div>
+
+      <div class="wo-card" onclick="svcNav('svc-upload')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08738</div><div><span class="badge b-pending">&#3619;&#3629;&#3626;&#3656;&#3591; QT</span></div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">&#3588;&#3591; 4421 · Honda Civic</div>
+          <div class="wo-desc">&#3648;&#3611;&#3621;&#3637;&#3656;&#3618;&#3609;&#3609;&#3657;&#3635;&#3617;&#3633;&#3609;&#3648;&#3588;&#3619;&#3639;&#3656;&#3629;&#3591; + &#3585;&#3619;&#3629;&#3591;&#3629;&#3634;&#3585;&#3634;&#3624;</div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount c-orange">&#3647;4,200</div><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();svcNav('svc-upload')">&#128228; &#3626;&#3656;&#3591; QT</button></div>
+      </div>
+
+      <div class="wo-card" onclick="svcNav('svc-upload')">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08735</div><div><span class="badge b-pending">&#3619;&#3629;&#3626;&#3656;&#3591; QT</span></div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">&#3591;&#3592; 9900 · Mazda CX-5</div>
+          <div class="wo-desc">&#3648;&#3594;&#3655;&#3588;&#3619;&#3632;&#3618;&#3632; 50,000 &#3585;&#3617;.</div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount c-orange">&#3647;3,200</div><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();svcNav('svc-upload')">&#128228; &#3626;&#3656;&#3591; QT</button></div>
+      </div>
+
+      <div class="wo-card">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08729</div><div><span class="badge b-waiting">&#3619;&#3629;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</span></div></div>
+        <div class="wo-card-body">
+          <div class="wo-plate">&#3592;&#3594; 7711 · Toyota Yaris</div>
+          <div class="wo-desc">Shock Absorber &#3627;&#3609;&#3657;&#3634;</div>
+          <div style="display:flex;gap:6px;"><span class="badge b-approved">QT &#3629;&#3609;&#3640;&#3617;&#3633;&#3605;&#3636;</span></div>
+        </div>
+        <div class="wo-card-footer"><div class="wo-amount" style="color:var(--text3);">&#3647;1,850</div><div style="font-size:10px;color:var(--red);">&#3588;&#3634;&#3604;&#3619;&#3633;&#3610; 22/03 &#9888;</div></div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: UPLOAD QT ── -->
+    <div class="page" id="svc-upload">
+      <div class="top-bar">
+        <div class="top-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;cursor:pointer;" onclick="svcNav('svc-dash')">&#8592;</span>
+            <div><div class="top-title">&#3626;&#3656;&#3591;&#3651;&#3610;&#3648;&#3626;&#3609;&#3629;&#3619;&#3634;&#3588;&#3634;</div><div class="top-sub">&#3629;&#3633;&#3611;&#3650;&#3627;&#3621;&#3604;&#3648;&#3629;&#3585;&#3626;&#3634;&#3619; &#8594; AI &#3629;&#3656;&#3634;&#3609;&#3629;&#3633;&#3605;&#3650;&#3609;&#3617;&#3633;&#3605;&#3636;</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-head"><div class="card-title">&#3586;&#3657;&#3629;&#3617;&#3641;&#3621;&#3651;&#3610;&#3591;&#3634;&#3609;</div></div>
+        <div class="card-body">
+          <div class="form-group"><div class="form-label">&#3648;&#3621;&#3586;&#3607;&#3637;&#3656; WO</div><input class="form-input" value="WO-2025-08738" readonly style="background:var(--bg);"></div>
+          <div class="form-group"><div class="form-label">&#3607;&#3632;&#3648;&#3610;&#3637;&#3618;&#3609;&#3619;&#3606;</div><input class="form-input" value="&#3588;&#3591; 4421 &#3585;&#3619;&#3640;&#3591;&#3648;&#3607;&#3614;" readonly style="background:var(--bg);"></div>
+          <div class="form-group"><div class="form-label">&#3618;&#3629;&#3604;&#3619;&#3623;&#3617; (&#3652;&#3617;&#3656;&#3619;&#3623;&#3617; VAT)</div><input class="form-input" type="number" placeholder="&#3647; 0.00" value="4200"></div>
+          <div class="form-group"><div class="form-label">&#3611;&#3619;&#3632;&#3648;&#3616;&#3607;&#3591;&#3634;&#3609;</div><select class="form-input form-select"><option>General Maintenance</option><option>Emergency</option></select></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">&#128206; &#3629;&#3633;&#3611;&#3650;&#3627;&#3621;&#3604;&#3648;&#3629;&#3585;&#3626;&#3634;&#3619;</div></div>
+        <div class="card-body">
+          <div class="upload-zone" onclick="toast('&#128193; เปิดไฟล์...')">
+            <div class="upload-icon">&#128196;</div>
+            <div class="upload-text">&#3649;&#3605;&#3632;&#3648;&#3614;&#3639;&#3656;&#3629;&#3648;&#3621;&#3639;&#3629;&#3585;&#3652;&#3615;&#3621;&#3660;</div>
+            <div class="upload-sub">PDF, JPEG · &#3652;&#3617;&#3656;&#3648;&#3585;&#3636;&#3609; 20MB</div>
+          </div>
+          <div class="upload-or">— &#3627;&#3619;&#3639;&#3629; —</div>
+          <button class="camera-btn" style="width:100%;justify-content:center;" onclick="toast('&#128247; เปิดกล้อง...')">&#128247; &#3606;&#3656;&#3634;&#3618;&#3619;&#3641;&#3611;&#3648;&#3629;&#3585;&#3626;&#3634;&#3619;</button>
+        </div>
+      </div>
+
+      <div class="alert alert-blue">
+        <div class="alert-icon">&#129302;</div>
+        <div>AI &#3592;&#3632;&#3629;&#3656;&#3634;&#3609;&#3648;&#3629;&#3585;&#3626;&#3634;&#3619;&#3649;&#3621;&#3632;&#3604;&#3638;&#3591;&#3618;&#3629;&#3604;&#3648;&#3591;&#3636;&#3609;&#3629;&#3633;&#3605;&#3650;&#3609;&#3617;&#3633;&#3605;&#3636; — &#3627;&#3634;&#3585;&#3652;&#3617;&#3656;&#3594;&#3633;&#3604;&#3619;&#3632;&#3610;&#3610;&#3592;&#3632;&#3649;&#3592;&#3657;&#3591;&#3651;&#3627;&#3657;&#3606;&#3656;&#3634;&#3618;&#3651;&#3627;&#3617;&#3656;</div>
+      </div>
+
+      <div style="padding:0 16px 20px;">
+        <button class="btn btn-success btn-full" style="padding:14px;font-size:15px;" onclick="toast('&#128228; ส่ง QT สำเร็จ — Inspector ได้รับแจ้งแล้ว')">&#128228; &#3626;&#3656;&#3591;&#3651;&#3610;&#3648;&#3626;&#3609;&#3629;&#3619;&#3634;&#3588;&#3634;</button>
+      </div>
+    </div>
+
+    <!-- ── PAGE: STATUS UPDATE ── -->
+    <div class="page" id="svc-status">
+      <div class="top-bar">
+        <div class="top-title">&#3629;&#3633;&#3611;&#3648;&#3604;&#3605;&#3626;&#3606;&#3634;&#3609;&#3632;</div>
+        <div class="top-sub">&#3649;&#3605;&#3632;&#3611;&#3640;&#3656;&#3617;&#3648;&#3614;&#3639;&#3656;&#3629;&#3629;&#3633;&#3611;&#3648;&#3604;&#3605; &#8594; Sync Salesforce &#3607;&#3633;&#3609;&#3607;&#3637;</div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-head"><div class="card-title">&#3619;&#3632;&#3610;&#3640;&#3651;&#3610;&#3591;&#3634;&#3609;</div></div>
+        <div class="card-body">
+          <div class="form-group"><div class="form-label">&#3648;&#3621;&#3586;&#3607;&#3637;&#3656; WO &#3627;&#3619;&#3639;&#3629;&#3607;&#3632;&#3648;&#3610;&#3637;&#3618;&#3609;</div><input class="form-input" placeholder="&#128269; WO-2025-XXXXX &#3627;&#3619;&#3639;&#3629; &#3585;&#3586; 1234" value="WO-2025-08741"></div>
+          <button class="btn btn-ghost btn-full" onclick="toast('&#128247; เปิดกล้องสแกน QR Code')">&#128247; &#3626;&#3649;&#3585;&#3609; QR Code &#3610;&#3609;&#3651;&#3610;&#3591;&#3634;&#3609;</button>
+        </div>
+      </div>
+
+      <div class="section-title">&#3648;&#3621;&#3639;&#3629;&#3585;&#3626;&#3606;&#3634;&#3609;&#3632;</div>
+
+      <div class="status-grid">
+        <div class="status-btn sb-is" onclick="toast('&#128295; อัปเดต: In Service — Sync SF แล้ว')">
+          <div class="sb-icon">&#128295;</div>
+          <div class="sb-label">In Service</div>
+          <div class="sb-desc">&#3619;&#3606;&#3648;&#3586;&#3657;&#3634;&#3595;&#3656;&#3629;&#3617;&#3649;&#3621;&#3657;&#3623;</div>
+        </div>
+        <div class="status-btn sb-fin" onclick="toast('&#9989; อัปเดต: Service Finish — Sync SF แล้ว')">
+          <div class="sb-icon">&#9989;</div>
+          <div class="sb-label">&#3595;&#3656;&#3629;&#3617;&#3648;&#3626;&#3619;&#3655;&#3592;</div>
+          <div class="sb-desc">&#3626;&#3656;&#3591;&#3617;&#3629;&#3610;&#3619;&#3606;&#3652;&#3604;&#3657;</div>
+        </div>
+        <div class="status-btn sb-wait" onclick="toast('&#9203; อัปเดต: ค้างซ่อม — แจ้ง Inspector แล้ว')">
+          <div class="sb-icon">&#9203;</div>
+          <div class="sb-label">&#3588;&#3657;&#3634;&#3591;&#3595;&#3656;&#3629;&#3617;</div>
+          <div class="sb-desc">&#3619;&#3629;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</div>
+        </div>
+      </div>
+
+      <div class="alert alert-green">
+        <div class="alert-icon">&#128279;</div>
+        <div>Auto Trigger: &#3626;&#3606;&#3634;&#3609;&#3632;&#3592;&#3632; sync Salesforce &#3607;&#3633;&#3609;&#3607;&#3637; &#3614;&#3619;&#3657;&#3629;&#3617;&#3626;&#3656;&#3591; Email &#3629;&#3633;&#3605;&#3650;&#3609;&#3617;&#3633;&#3605;&#3636;</div>
+      </div>
+
+      <div class="section-title">&#3619;&#3606;&#3588;&#3657;&#3634;&#3591;&#3595;&#3656;&#3629;&#3617;&#3611;&#3633;&#3592;&#3592;&#3640;&#3610;&#3633;&#3609;</div>
+      <div class="wo-card" style="border-left:4px solid var(--purple);">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08729</div><div><span class="badge b-waiting">&#3619;&#3629;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</span></div></div>
+        <div class="wo-card-body"><div class="wo-plate">&#3592;&#3594; 7711 · Toyota Yaris</div><div class="wo-desc">Shock Absorber &#3627;&#3609;&#3657;&#3634; · &#3619;&#3629;&#3605;&#3633;&#3657;&#3591;&#3649;&#3605;&#3656; 15/03</div></div>
+        <div class="wo-card-footer"><div style="font-size:10px;color:var(--red);font-weight:700;">+3 &#3623;&#3633;&#3609; &#9888; &#3648;&#3585;&#3636;&#3609;&#3585;&#3635;&#3627;&#3609;&#3604;</div><div style="font-size:10px;color:var(--text3);">&#3588;&#3634;&#3604;&#3619;&#3633;&#3610; 22/03</div></div>
+      </div>
+      <div class="wo-card" style="border-left:4px solid var(--purple);">
+        <div class="wo-card-top"><div class="wo-id">WO-2025-08701</div><div><span class="badge b-waiting">&#3619;&#3629;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</span></div></div>
+        <div class="wo-card-body"><div class="wo-plate">&#3588;&#3591; 4421 · Honda Civic</div><div class="wo-desc">&#3649;&#3612;&#3656;&#3609;&#3648;&#3610;&#3619;&#3588;&#3627;&#3609;&#3657;&#3634; OEM · &#3619;&#3629;&#3605;&#3633;&#3657;&#3591;&#3649;&#3605;&#3656; 16/03</div></div>
+        <div class="wo-card-footer"><div style="font-size:10px;color:var(--orange);font-weight:700;">+2 &#3623;&#3633;&#3609;</div><div style="font-size:10px;color:var(--text3);">&#3588;&#3634;&#3604;&#3619;&#3633;&#3610; 21/03</div></div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: WO DETAIL ── -->
+    <div class="page" id="svc-wo-detail">
+      <div class="top-bar">
+        <div class="top-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:18px;cursor:pointer;" onclick="svcNav('svc-dash')">&#8592;</span>
+            <div><div class="top-title" style="font-size:16px;">WO-2025-08741</div><div class="top-sub">&#3585;&#3586; 1234 · Toyota Camry 2022</div></div>
+          </div>
+          <span class="badge b-inservice">&#128295; In Service</span>
+        </div>
+      </div>
+
+      <div class="tab-bar" style="margin-top:8px;">
+        <div class="tab-item tab-active" onclick="svcDetailTab(this,'svc-dt-info')">&#3586;&#3657;&#3629;&#3617;&#3641;&#3621;</div>
+        <div class="tab-item" onclick="svcDetailTab(this,'svc-dt-qt')">&#3651;&#3610;&#3648;&#3626;&#3609;&#3629;&#3619;&#3634;&#3588;&#3634;</div>
+        <div class="tab-item" onclick="svcDetailTab(this,'svc-dt-timeline')">Timeline</div>
+        <div class="tab-item" onclick="svcDetailTab(this,'svc-dt-files')">&#3652;&#3615;&#3621;&#3660; (3)</div>
+      </div>
+
+      <!-- Info -->
+      <div class="page active" id="svc-dt-info">
+        <div class="meta-grid">
+          <div class="meta-item"><div class="meta-label">&#3607;&#3632;&#3648;&#3610;&#3637;&#3618;&#3609;</div><div class="meta-value">&#3585;&#3586; 1234 &#3585;&#3619;&#3640;&#3591;&#3648;&#3607;&#3614;</div></div>
+          <div class="meta-item"><div class="meta-label">&#3619;&#3640;&#3656;&#3609;&#3619;&#3606;</div><div class="meta-value">Toyota Camry 2022</div></div>
+          <div class="meta-item"><div class="meta-label">&#3621;&#3641;&#3585;&#3588;&#3657;&#3634;</div><div class="meta-value">&#3626;&#3617;&#3624;&#3633;&#3585;&#3604;&#3636;&#3660; &#3623;&#3637;&#3619;&#3632;&#3614;&#3591;&#3624;&#3660;</div></div>
+          <div class="meta-item"><div class="meta-label">&#3650;&#3607;&#3619;</div><div class="meta-value" style="color:var(--blue);">081-234-5678</div></div>
+          <div class="meta-item"><div class="meta-label">&#3624;&#3641;&#3609;&#3618;&#3660;</div><div class="meta-value">Toyota &#3619;&#3634;&#3617;&#3629;&#3636;&#3609;&#3607;&#3619;&#3634;</div></div>
+          <div class="meta-item"><div class="meta-label">&#3611;&#3619;&#3632;&#3648;&#3616;&#3607;</div><div class="meta-value" style="color:var(--red);">&#128680; Emergency</div></div>
+          <div class="meta-item"><div class="meta-label">&#3648;&#3621;&#3586;&#3652;&#3617;&#3621;&#3660;</div><div class="meta-value">45,230 &#3585;&#3617;.</div></div>
+          <div class="meta-item"><div class="meta-label">&#3618;&#3629;&#3604;&#3629;&#3609;&#3640;&#3617;&#3633;&#3605;&#3636;</div><div class="meta-value c-green" style="font-size:16px;">&#3647;12,450</div></div>
+        </div>
+        <div class="card"><div class="card-head"><div class="card-title">&#3629;&#3634;&#3585;&#3634;&#3619;</div></div><div class="card-body" style="font-size:13px;color:var(--text2);line-height:1.6;">&#3648;&#3610;&#3619;&#3588;&#3617;&#3637;&#3648;&#3626;&#3637;&#3618;&#3591;&#3604;&#3633;&#3591; &#3648;&#3627;&#3618;&#3637;&#3618;&#3610;&#3649;&#3621;&#3657;&#3623;&#3626;&#3633;&#3656;&#3609; &#3648;&#3611;&#3621;&#3637;&#3656;&#3618;&#3609;&#3612;&#3657;&#3634;&#3648;&#3610;&#3619;&#3588;&#3627;&#3609;&#3657;&#3634;-&#3627;&#3621;&#3633;&#3591; + &#3648;&#3592;&#3637;&#3618;&#3619;&#3660;&#3592;&#3634;&#3609;&#3648;&#3610;&#3619;&#3588; + &#3609;&#3657;&#3635;&#3617;&#3633;&#3609;&#3648;&#3610;&#3619;&#3588;</div></div>
+      </div>
+
+      <!-- QT -->
+      <div class="page" id="svc-dt-qt">
+        <div class="card">
+          <div class="card-head"><div class="card-title">&#3651;&#3610;&#3648;&#3626;&#3609;&#3629;&#3619;&#3634;&#3588;&#3634;</div><span class="badge b-approved">&#10003; &#3629;&#3609;&#3640;&#3617;&#3633;&#3605;&#3636;</span></div>
+          <div class="qt-item"><div class="qt-check qc-pass">&#10003;</div><div class="qt-info"><div class="qt-name">&#3612;&#3657;&#3634;&#3648;&#3610;&#3619;&#3588;&#3627;&#3609;&#3657;&#3634; (OEM)</div><div class="qt-detail">&#3605;&#3619;&#3591; Master Rate</div></div><div class="qt-price">&#3647;3,200</div></div>
+          <div class="qt-item"><div class="qt-check qc-pass">&#10003;</div><div class="qt-info"><div class="qt-name">&#3612;&#3657;&#3634;&#3648;&#3610;&#3619;&#3588;&#3627;&#3621;&#3633;&#3591; (OEM)</div><div class="qt-detail">&#3605;&#3619;&#3591; Master Rate</div></div><div class="qt-price">&#3647;2,800</div></div>
+          <div class="qt-item"><div class="qt-check qc-pass">&#10003;</div><div class="qt-info"><div class="qt-name">&#3648;&#3592;&#3637;&#3618;&#3619;&#3660;&#3592;&#3634;&#3609;&#3648;&#3610;&#3619;&#3588; 4 &#3621;&#3657;&#3629;</div><div class="qt-detail">&#3605;&#3619;&#3591; Master Rate</div></div><div class="qt-price">&#3647;2,000</div></div>
+          <div class="qt-item"><div class="qt-check qc-pass">&#10003;</div><div class="qt-info"><div class="qt-name">&#3609;&#3657;&#3635;&#3617;&#3633;&#3609;&#3648;&#3610;&#3619;&#3588; DOT4</div><div class="qt-detail">&#3605;&#3619;&#3591; Master Rate</div></div><div class="qt-price">&#3647;800</div></div>
+          <div class="qt-item"><div class="qt-check qc-warn">&#9888;</div><div class="qt-info"><div class="qt-name">&#3588;&#3656;&#3634;&#3649;&#3619;&#3591;&#3595;&#3656;&#3629;&#3617;&#3648;&#3610;&#3619;&#3588;</div><div class="qt-detail" style="color:var(--orange);">+8% vs Master</div></div><div class="qt-price" style="color:var(--orange);">&#3647;3,700</div></div>
+          <div style="padding:14px 16px;display:flex;justify-content:space-between;border-top:2px solid var(--border);"><span style="font-weight:800;">&#3619;&#3623;&#3617;&#3607;&#3633;&#3657;&#3591;&#3626;&#3636;&#3657;&#3609;</span><span class="mono" style="font-size:18px;font-weight:800;color:var(--blue);">&#3647;12,500</span></div>
+        </div>
+      </div>
+
+      <!-- Timeline -->
+      <div class="page" id="svc-dt-timeline">
+        <div class="card"><div class="card-head"><div class="card-title">Timeline</div></div>
+          <div class="timeline">
+            <div class="tl-item"><div class="tl-dot tl-done"></div><div class="tl-title">CS &#3648;&#3611;&#3636;&#3604; WO</div><div class="tl-desc">&#3623;&#3636;&#3652;&#3621; &#3611;. &#3648;&#3611;&#3636;&#3604; WO</div><div class="tl-time">18 &#3617;&#3637;.&#3588;. 08:15</div></div>
+            <div class="tl-item"><div class="tl-dot tl-done"></div><div class="tl-title">&#3624;&#3641;&#3609;&#3618;&#3660;&#3619;&#3633;&#3610;&#3619;&#3606;</div><div class="tl-desc">Toyota &#3619;&#3634;&#3617;&#3629;&#3636;&#3609;&#3607;&#3619;&#3634;</div><div class="tl-time">08:45</div></div>
+            <div class="tl-item"><div class="tl-dot tl-done"></div><div class="tl-title">&#3626;&#3656;&#3591; QT + AI &#3629;&#3656;&#3634;&#3609;</div><div class="tl-desc">Confidence 96.4%</div><div class="tl-time">09:30</div></div>
+            <div class="tl-item"><div class="tl-dot tl-done"></div><div class="tl-title">Inspector &#3629;&#3609;&#3640;&#3617;&#3633;&#3605;&#3636;</div><div class="tl-desc">&#3626;&#3617;&#3594;&#3634;&#3618; &#3623;. &#3629;&#3609;&#3640;&#3617;&#3633;&#3605;&#3636; &#3647;12,450</div><div class="tl-time">09:45</div></div>
+            <div class="tl-item"><div class="tl-dot tl-current"></div><div class="tl-title" style="color:var(--blue);">&#3585;&#3635;&#3621;&#3633;&#3591;&#3595;&#3656;&#3629;&#3617;</div><div class="tl-desc">&#3588;&#3634;&#3604;&#3648;&#3626;&#3619;&#3655;&#3592; 16:00</div><div class="tl-time">10:00 — &#3611;&#3633;&#3592;&#3592;&#3640;&#3610;&#3633;&#3609;</div></div>
+            <div class="tl-item"><div class="tl-dot tl-pending"></div><div class="tl-title" style="color:var(--text3);">&#3595;&#3656;&#3629;&#3617;&#3648;&#3626;&#3619;&#3655;&#3592; / &#3626;&#3656;&#3591;&#3617;&#3629;&#3610;</div></div>
+            <div class="tl-item"><div class="tl-dot tl-pending"></div><div class="tl-title" style="color:var(--text3);">Payment / &#3611;&#3636;&#3604; WO</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Files -->
+      <div class="page" id="svc-dt-files">
+        <div class="card">
+          <div class="card-head"><div class="card-title">&#3652;&#3615;&#3621;&#3660;&#3649;&#3609;&#3610;</div><button class="btn btn-primary btn-sm" onclick="toast('&#128206; อัปโหลดไฟล์')">+ &#3648;&#3614;&#3636;&#3656;&#3617;</button></div>
+          <div class="list-item" onclick="toast('&#128065;&#65039; ดู PDF Preview')"><div class="list-avatar av-blue">&#128196;</div><div class="list-info"><div class="list-name">QT-Toyota-08741.pdf</div><div class="list-preview">&#3651;&#3610;&#3648;&#3626;&#3609;&#3629;&#3619;&#3634;&#3588;&#3634; · 1.2 MB</div></div><div class="list-meta"><div class="list-time">09:30</div></div></div>
+          <div class="list-item" onclick="toast('&#128065;&#65039; ดูรูป Preview')"><div class="list-avatar av-orange">&#128444;&#65039;</div><div class="list-info"><div class="list-name">photo-brake.jpg</div><div class="list-preview">&#3619;&#3641;&#3611;&#3606;&#3656;&#3634;&#3618;&#3629;&#3634;&#3585;&#3634;&#3619;&#3648;&#3626;&#3637;&#3618; · 3.4 MB</div></div><div class="list-meta"><div class="list-time">08:20</div></div></div>
+          <div class="list-item" onclick="toast('&#128065;&#65039; ดู PDF Preview')"><div class="list-avatar av-green">&#128196;</div><div class="list-info"><div class="list-name">Summary-signed.pdf</div><div class="list-preview">&#3651;&#3610;&#3626;&#3619;&#3640;&#3611;&#3618;&#3629;&#3604; (e-Signed) · 0.8 MB</div></div><div class="list-meta"><div class="list-time">14:00</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: CHAT LIST ── -->
+    <div class="page" id="svc-chat">
+      <div class="top-bar">
+        <div class="top-row"><div><div class="top-title">&#3586;&#3657;&#3629;&#3588;&#3623;&#3634;&#3617;</div><div class="top-sub">5 &#3618;&#3633;&#3591;&#3652;&#3617;&#3656;&#3629;&#3656;&#3634;&#3609;</div></div></div>
+      </div>
+      <div class="search-bar" style="margin-top:10px;"><div class="search-icon">&#128269;</div><input class="search-input" placeholder="&#3588;&#3657;&#3609;&#3627;&#3634; WO, &#3594;&#3639;&#3656;&#3629;, &#3607;&#3632;&#3648;&#3610;&#3637;&#3618;&#3609;..."></div>
+
+      <div class="list-item" style="background:var(--red-lt);" onclick="svcNav('svc-chat-detail')"><div class="list-avatar av-red">&#128680;</div><div class="list-info"><div class="list-name">Inspector &#3626;&#3617;&#3594;&#3634;&#3618; &#3623;.</div><div class="list-preview">&#9888; WO-08741 &#3619;&#3610;&#3585;&#3623;&#3609;&#3626;&#3656;&#3591;&#3619;&#3634;&#3618;&#3621;&#3632;&#3648;&#3629;&#3637;&#3618;&#3604;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;&#3648;&#3614;&#3636;&#3656;&#3617;</div></div><div class="list-meta"><div class="list-time">09:46</div><div class="list-unread">2</div></div></div>
+      <div class="list-item" onclick="svcNav('svc-chat-detail')"><div class="list-avatar av-blue">&#3609;&#3626;</div><div class="list-info"><div class="list-name">&#3609;&#3634;&#3618;&#3626;&#3617;&#3624;&#3633;&#3585;&#3604;&#3636;&#3660; &#3623;&#3636;&#3594;&#3634;&#3604;&#3637; (&#3621;&#3641;&#3585;&#3588;&#3657;&#3634;)</div><div class="list-preview">&#3619;&#3606;&#3595;&#3656;&#3629;&#3617;&#3648;&#3626;&#3619;&#3655;&#3592;&#3649;&#3621;&#3657;&#3623;&#3627;&#3619;&#3639;&#3629;&#3618;&#3633;&#3591;&#3588;&#3619;&#3633;&#3610;?</div></div><div class="list-meta"><div class="list-time">09:31</div><div class="list-unread">1</div></div></div>
+      <div class="list-item" onclick="svcNav('svc-chat-detail')"><div class="list-avatar av-green">CS</div><div class="list-info"><div class="list-name">CS &#3623;&#3636;&#3652;&#3621; &#3611;. (SMAT)</div><div class="list-preview">&#3621;&#3641;&#3585;&#3588;&#3657;&#3634;&#3605;&#3657;&#3629;&#3591;&#3585;&#3634;&#3619;&#3619;&#3606;&#3626;&#3635;&#3619;&#3629;&#3591; — &#3618;&#3639;&#3609;&#3618;&#3633;&#3609;&#3652;&#3604;&#3657;&#3652;&#3627;&#3617;</div></div><div class="list-meta"><div class="list-time">09:15</div><div class="list-unread">1</div></div></div>
+      <div class="list-item" onclick="svcNav('svc-chat-detail')"><div class="list-avatar av-orange">IN</div><div class="list-info"><div class="list-name">Inspector &#3626;&#3617;&#3594;&#3634;&#3618; &#3623;.</div><div class="list-preview">&#9989; &#3629;&#3609;&#3640;&#3617;&#3633;&#3605;&#3636; WO-08700 &#3649;&#3621;&#3657;&#3623;&#3588;&#3619;&#3633;&#3610;</div></div><div class="list-meta"><div class="list-time">08:22</div></div></div>
+      <div class="list-item" onclick="svcNav('svc-chat-detail')"><div class="list-avatar av-blue">SM</div><div class="list-info"><div class="list-name">SMAT &#3619;&#3632;&#3610;&#3610;&#3629;&#3633;&#3605;&#3650;&#3609;&#3617;&#3633;&#3605;&#3636;</div><div class="list-preview">&#128203; QT &#3652;&#3604;&#3657;&#3619;&#3633;&#3610;&#3585;&#3634;&#3619;&#3629;&#3656;&#3634;&#3609;&#3650;&#3604;&#3618; Inspector &#3649;&#3621;&#3657;&#3623;</div></div><div class="list-meta"><div class="list-time">09:45</div><div class="list-unread">1</div></div></div>
+    </div>
+
+    <!-- ── PAGE: CHAT DETAIL ── -->
+    <div class="page" id="svc-chat-detail">
+      <div class="chat-header">
+        <div class="chat-back" onclick="svcNav('svc-chat')">&#8592;</div>
+        <div class="list-avatar av-red" style="width:36px;height:36px;font-size:12px;">&#128680;</div>
+        <div class="chat-h-info"><div class="chat-h-name">Inspector &#3626;&#3617;&#3594;&#3634;&#3618; &#3623;.</div><div class="chat-h-sub">WO-08741 · &#3585;&#3586; 1234 · Emergency</div></div>
+        <span class="badge b-emg" style="font-size:9px;">Emergency</span>
+      </div>
+      <div class="chat-body" style="background:var(--bg);">
+        <div class="chat-sys">&#128276; Emergency Case WO-08741 &#3648;&#3611;&#3636;&#3604;&#3649;&#3621;&#3657;&#3623; · 09:41</div>
+        <div class="chat-row"><div class="chat-bubble bubble-in">&#3626;&#3623;&#3633;&#3626;&#3604;&#3637;&#3588;&#3619;&#3633;&#3610; &#3652;&#3604;&#3657;&#3619;&#3633;&#3610; QT &#3649;&#3621;&#3657;&#3623; &#3585;&#3635;&#3621;&#3633;&#3591;&#3605;&#3619;&#3623;&#3592;&#3626;&#3629;&#3610;&#3629;&#3618;&#3641;&#3656;&#3609;&#3632;&#3588;&#3619;&#3633;&#3610;</div></div>
+        <div class="chat-row me"><div class="chat-bubble bubble-out">&#3586;&#3629;&#3610;&#3588;&#3640;&#3603;&#3588;&#3619;&#3633;&#3610; &#3621;&#3641;&#3585;&#3588;&#3657;&#3634;&#3649;&#3592;&#3657;&#3591;&#3623;&#3656;&#3634;&#3648;&#3610;&#3619;&#3588;&#3617;&#3637;&#3648;&#3626;&#3637;&#3618;&#3591;&#3604;&#3633;&#3591; &#3594;&#3656;&#3623;&#3618;&#3604;&#3656;&#3623;&#3609;&#3604;&#3657;&#3623;&#3618;&#3609;&#3632;&#3588;&#3619;&#3633;&#3610;</div></div>
+        <div class="chat-row"><div class="chat-bubble bubble-in">&#9888; &#3618;&#3629;&#3604;&#3648;&#3585;&#3636;&#3609; 5,000 &#3619;&#3610;&#3585;&#3623;&#3609;&#3626;&#3656;&#3591;&#3619;&#3634;&#3618;&#3621;&#3632;&#3648;&#3629;&#3637;&#3618;&#3604;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;&#3648;&#3614;&#3636;&#3656;&#3617;&#3588;&#3619;&#3633;&#3610; — &#3649;&#3612;&#3656;&#3609;&#3648;&#3610;&#3619;&#3588; OEM &#3619;&#3634;&#3588;&#3634;&#3648;&#3607;&#3656;&#3634;&#3652;&#3627;&#3619;&#3656;?</div></div>
+      </div>
+      <div class="chat-templates">
+        <button class="chat-tpl" onclick="toast('&#128203; ใส่ template: ราคาอะไหล่')">&#128203; &#3619;&#3634;&#3588;&#3634;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</button>
+        <button class="chat-tpl" onclick="toast('&#9989; ใส่ template: รับทราบ')">&#9989; &#3619;&#3633;&#3610;&#3607;&#3619;&#3634;&#3610;</button>
+        <button class="chat-tpl" onclick="toast('&#9203; ใส่ template: รออะไหล่')">&#9203; &#3619;&#3629;&#3629;&#3632;&#3652;&#3627;&#3621;&#3656;</button>
+        <button class="chat-tpl" onclick="toast('&#127937; ใส่ template: ซ่อมเสร็จ')">&#127937; &#3595;&#3656;&#3629;&#3617;&#3648;&#3626;&#3619;&#3655;&#3592;</button>
+      </div>
+      <div class="chat-input-bar">
+        <input class="chat-input" placeholder="&#3614;&#3636;&#3617;&#3614;&#3660;&#3586;&#3657;&#3629;&#3588;&#3623;&#3634;&#3617;...">
+        <button class="chat-send" onclick="toast('&#9989; ส่งข้อความแล้ว')">&#10148;</button>
+      </div>
+    </div>
+
+    <!-- ── PAGE: MORE ── -->
+    <div class="page" id="svc-more">
+      <div class="top-bar"><div class="top-title">&#3648;&#3617;&#3609;&#3641;&#3648;&#3614;&#3636;&#3656;&#3617;&#3648;&#3605;&#3636;&#3617;</div><div class="top-sub">Toyota &#3619;&#3634;&#3617;&#3629;&#3636;&#3609;&#3607;&#3619;&#3634;</div></div>
+      <div style="padding:12px 0;">
+        <div class="list-item" onclick="toast('&#128196; ใบสรุปยอด')"><div class="list-avatar av-green">&#128196;</div><div class="list-info"><div class="list-name">&#3651;&#3610;&#3626;&#3619;&#3640;&#3611;&#3618;&#3629;&#3604; (Summary)</div><div class="list-preview">&#3626;&#3619;&#3657;&#3634;&#3591;&#3651;&#3610;&#3626;&#3619;&#3640;&#3611;&#3648;&#3617;&#3639;&#3656;&#3629;&#3595;&#3656;&#3629;&#3617;&#3648;&#3626;&#3619;&#3655;&#3592;</div></div></div>
+        <div class="list-item" onclick="toast('&#129534; รับวางบิล')"><div class="list-avatar av-blue">&#129534;</div><div class="list-info"><div class="list-name">&#3619;&#3633;&#3610;&#3623;&#3634;&#3591;&#3610;&#3636;&#3621;</div><div class="list-preview">&#3648;&#3594;&#3639;&#3656;&#3629;&#3617;&#3605;&#3656;&#3629; BillOne &amp; SAP B1</div></div></div>
+        <div class="list-item" onclick="toast('&#127981; Supplier Channel')"><div class="list-avatar av-orange">&#127981;</div><div class="list-info"><div class="list-name">Supplier Channel</div><div class="list-preview">&#3626;&#3656;&#3591;&#3648;&#3629;&#3585;&#3626;&#3634;&#3619;&#3651;&#3627;&#3657; Supplier &#3616;&#3634;&#3618;&#3609;&#3629;&#3585;</div></div></div>
+        <div class="list-item" onclick="toast('&#128203; ประวัติใบงาน')"><div class="list-avatar" style="background:var(--teal-lt);color:var(--teal);">&#128203;</div><div class="list-info"><div class="list-name">&#3611;&#3619;&#3632;&#3623;&#3633;&#3605;&#3636;&#3651;&#3610;&#3591;&#3634;&#3609;</div><div class="list-preview">142 &#3619;&#3634;&#3618;&#3585;&#3634;&#3619;&#3648;&#3604;&#3639;&#3629;&#3609;&#3609;&#3637;&#3657;</div></div></div>
+        <div style="height:1px;background:var(--border);margin:8px 16px;"></div>
+        <div class="list-item" onclick="toast('&#128100; โปรไฟล์')"><div class="list-avatar av-blue">&#128100;</div><div class="list-info"><div class="list-name">&#3650;&#3611;&#3619;&#3652;&#3615;&#3621;&#3660;&#3586;&#3629;&#3591;&#3593;&#3633;&#3609;</div><div class="list-preview">Toyota &#3619;&#3634;&#3617;&#3629;&#3636;&#3609;&#3607;&#3619;&#3634; · Service Center</div></div></div>
+        <div class="list-item" onclick="toast('&#9881;&#65039; ตั้งค่า')"><div class="list-avatar" style="background:var(--bg);color:var(--text3);">&#9881;&#65039;</div><div class="list-info"><div class="list-name">&#3605;&#3633;&#3657;&#3591;&#3588;&#3656;&#3634;</div><div class="list-preview">&#3585;&#3634;&#3619;&#3649;&#3592;&#3657;&#3591;&#3648;&#3605;&#3639;&#3629;&#3609;, &#3616;&#3634;&#3625;&#3634;, &#3588;&#3623;&#3634;&#3617;&#3611;&#3621;&#3629;&#3604;&#3616;&#3633;&#3618;</div></div></div>
+      </div>
+    </div>
+
+  </div><!-- end phone-screen -->
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav" id="svc-bottom-nav" style="width:100%;left:0;transform:none;position:absolute;display:none;">
+    <div class="bnav-item bnav-active" onclick="svcNav('svc-dash')"><div class="bnav-icon">&#127968;</div><div class="bnav-label" style="color:var(--green);">&#3627;&#3609;&#3657;&#3634;&#3627;&#3621;&#3633;&#3585;</div></div>
+    <div class="bnav-item" onclick="svcNav('svc-upload')"><div class="bnav-icon">&#128228;</div><div class="bnav-label">&#3626;&#3656;&#3591; QT</div><div class="bnav-badge">3</div></div>
+    <div class="bnav-item" onclick="svcNav('svc-status')"><div class="bnav-icon">&#128295;</div><div class="bnav-label">&#3626;&#3606;&#3634;&#3609;&#3632;</div></div>
+    <div class="bnav-item" onclick="svcNav('svc-chat')"><div class="bnav-icon">&#128172;</div><div class="bnav-label">&#3649;&#3594;&#3607;</div><div class="bnav-badge">5</div></div>
+    <div class="bnav-item" onclick="svcNav('svc-more')"><div class="bnav-icon">&#9776;</div><div class="bnav-label">&#3648;&#3614;&#3636;&#3656;&#3617;&#3648;&#3605;&#3636;&#3617;</div></div>
+  </div>
+</div>
+
+<script>
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(function(){ t.style.display = 'none'; }, 2500);
+}
+
+function doLogin() {
+  var loginPage = document.getElementById('svc-login');
+  var bottomNav = document.getElementById('svc-bottom-nav');
+  var dashPage = document.getElementById('svc-dash');
+
+  // Fade out login
+  loginPage.classList.add('hidden');
+
+  setTimeout(function(){
+    loginPage.style.display = 'none';
+    // Show dashboard
+    dashPage.classList.add('active');
+    // Show bottom nav
+    bottomNav.style.display = 'flex';
+  }, 400);
+}
+
+function svcNav(pageId) {
+  var phone = document.getElementById('phone-svc');
+  phone.querySelectorAll('.phone-screen > .page').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById(pageId).classList.add('active');
+  // Update bottom nav
+  var navItems = phone.querySelectorAll('.bnav-item');
+  navItems.forEach(function(n){ n.classList.remove('bnav-active'); });
+  var navMap = {'svc-dash':0,'svc-upload':1,'svc-status':2,'svc-chat':3,'svc-chat-detail':3,'svc-more':4,'svc-wo-detail':0};
+  if (navMap[pageId] !== undefined && navItems[navMap[pageId]]) navItems[navMap[pageId]].classList.add('bnav-active');
+  // scroll to top
+  phone.querySelector('.phone-screen').scrollTop = 0;
+}
+
+function svcDetailTab(btn, panelId) {
+  var tabs = btn.closest('.page').querySelectorAll('.tab-item');
+  tabs.forEach(function(t){ t.classList.remove('tab-active'); });
+  btn.classList.add('tab-active');
+  // find all detail sub-pages within wo-detail
+  var parent = document.getElementById('svc-wo-detail');
+  parent.querySelectorAll('.tab-bar ~ .page').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById(panelId).classList.add('active');
+}
+
+function showForgotPw() {
+  document.getElementById('svc-forgot-pw').classList.add('active');
+}
+
+function backToLogin() {
+  document.getElementById('svc-forgot-pw').classList.remove('active');
+}
+</script>
+</body>
+</html>

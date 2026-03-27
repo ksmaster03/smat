@@ -1,0 +1,45 @@
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useWorkOrders, useUpdateWoStatus } from '../../hooks/useWorkOrders.js';
+import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
+import { WoStatusBadge } from '../../components/ui/WoStatusBadge.js';
+const NEXT_STATUSES = {
+    'Scheduled': ['In Service'],
+    'In Service': ['Waiting Parts', 'Service Finished'],
+    'Waiting Parts': ['In Service', 'Service Finished'],
+    'Service Finished': ['Pending Payment', 'Closed'],
+    'Pending Payment': ['Closed'],
+};
+export function WoStatusUpdate() {
+    const navigate = useNavigate();
+    const { data, isLoading } = useWorkOrders({ limit: 50 });
+    const updateStatus = useUpdateWoStatus();
+    // Track which WO is being edited + its pending values
+    const [editing, setEditing] = useState(null);
+    const [nextStatus, setNextStatus] = useState('');
+    const [note, setNote] = useState('');
+    const items = (data?.items ?? []).filter(wo => !['Closed'].includes(wo.status));
+    const openEdit = (woId, currentStatus) => {
+        const opts = NEXT_STATUSES[currentStatus] ?? [];
+        setEditing(woId);
+        setNextStatus(opts[0] ?? '');
+        setNote('');
+    };
+    const handleSave = (woId) => {
+        if (!nextStatus)
+            return;
+        updateStatus.mutate({ id: woId, status: nextStatus, note: note || undefined }, {
+            onSuccess: () => {
+                setEditing(null);
+                setNote('');
+                setNextStatus('');
+            },
+        });
+    };
+    return (_jsxs(_Fragment, { children: [_jsx("h1", { className: "font-display text-xl font-bold text-smat-text mb-1", children: "\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E2A\u0E16\u0E32\u0E19\u0E30 WO" }), _jsx("p", { className: "text-[13px] text-smat-text2 mb-5", children: "\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E01\u0E32\u0E23\u0E0B\u0E48\u0E2D\u0E21\u0E23\u0E16\u0E02\u0E2D\u0E07\u0E41\u0E15\u0E48\u0E25\u0E30\u0E43\u0E1A\u0E07\u0E32\u0E19" }), _jsxs(Card, { children: [_jsx(CardHeader, { title: "\u0E43\u0E1A\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E14\u0E33\u0E40\u0E19\u0E34\u0E19\u0E01\u0E32\u0E23\u0E2D\u0E22\u0E39\u0E48", subtitle: "\u0E40\u0E09\u0E1E\u0E32\u0E30\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E22\u0E31\u0E07\u0E44\u0E21\u0E48\u0E1B\u0E34\u0E14" }), _jsx(CardBody, { className: "p-0", children: isLoading ? (_jsx("div", { className: "p-6 text-center text-[13px] text-smat-text3", children: "\u0E01\u0E33\u0E25\u0E31\u0E07\u0E42\u0E2B\u0E25\u0E14..." })) : items.length === 0 ? (_jsx("div", { className: "p-6 text-center text-[13px] text-smat-text3", children: "\u0E44\u0E21\u0E48\u0E21\u0E35\u0E07\u0E32\u0E19\u0E17\u0E35\u0E48\u0E15\u0E49\u0E2D\u0E07\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15" })) : (_jsxs("table", { className: "w-full border-collapse", children: [_jsx("thead", { children: _jsx("tr", { className: "bg-smat-bg border-b border-smat-border", children: ['WO Number', 'ทะเบียน / รถ', 'ประเภท', 'สถานะปัจจุบัน', ''].map(h => (_jsx("th", { className: "px-4 py-2.5 text-left text-[10px] font-bold text-smat-text3 uppercase tracking-wider", children: h }, h))) }) }), _jsx("tbody", { children: items.map(wo => {
+                                        const isEdit = editing === wo.id;
+                                        const options = NEXT_STATUSES[wo.status] ?? [];
+                                        return (_jsxs("tr", { className: "border-b border-smat-border last:border-0", children: [_jsx("td", { className: "px-4 py-3 font-mono text-[12px] text-smat-blue font-semibold", children: wo.wo_number }), _jsxs("td", { className: "px-4 py-3", children: [_jsx("p", { className: "font-semibold text-[12px]", children: wo.plate }), _jsxs("p", { className: "text-[11px] text-smat-text3", children: [wo.vehicle_brand, " ", wo.vehicle_model] })] }), _jsx("td", { className: "px-4 py-3 text-[12px] text-smat-text2", children: wo.service_type }), _jsx("td", { className: "px-4 py-3", children: _jsx(WoStatusBadge, { status: wo.status }) }), _jsx("td", { className: "px-4 py-3 min-w-[280px]", children: isEdit ? (_jsx("div", { className: "flex flex-col gap-2", children: options.length > 0 ? (_jsxs(_Fragment, { children: [_jsx("select", { value: nextStatus, onChange: e => setNextStatus(e.target.value), className: "border border-smat-border2 rounded-[6px] px-2.5 py-1.5 text-[12px] outline-none focus:border-smat-green", children: options.map(s => (_jsx("option", { value: s, children: s }, s))) }), _jsx("input", { value: note, onChange: e => setNote(e.target.value), placeholder: "\u0E2B\u0E21\u0E32\u0E22\u0E40\u0E2B\u0E15\u0E38 (\u0E44\u0E21\u0E48\u0E1A\u0E31\u0E07\u0E04\u0E31\u0E1A)", className: "border border-smat-border2 rounded-[6px] px-2.5 py-1.5 text-[12px] outline-none focus:border-smat-green" }), _jsxs("div", { className: "flex gap-2", children: [_jsx("button", { onClick: () => handleSave(wo.id), disabled: updateStatus.isPending, className: "px-3 py-1 bg-smat-green text-white rounded-[6px] text-[11px] font-bold hover:bg-green-700 disabled:opacity-60", children: updateStatus.isPending ? 'บันทึก...' : 'บันทึก' }), _jsx("button", { onClick: () => setEditing(null), className: "px-3 py-1 border border-smat-border2 rounded-[6px] text-[11px] font-bold text-smat-text2 hover:bg-smat-bg", children: "\u0E22\u0E01\u0E40\u0E25\u0E34\u0E01" })] })] })) : (_jsx("span", { className: "text-[11px] text-smat-text3", children: "\u0E44\u0E21\u0E48\u0E21\u0E35\u0E2A\u0E16\u0E32\u0E19\u0E30\u0E16\u0E31\u0E14\u0E44\u0E1B" })) })) : (_jsxs("div", { className: "flex gap-2", children: [options.length > 0 && (_jsx("button", { onClick: () => openEdit(wo.id, wo.status), className: "text-[11px] font-bold text-smat-blue hover:underline", children: "\u0E2D\u0E31\u0E1B\u0E40\u0E14\u0E15\u0E2A\u0E16\u0E32\u0E19\u0E30 \u2192" })), _jsx("button", { onClick: () => navigate(`/service/submit-qt?woId=${wo.id}`), className: "text-[11px] font-bold text-smat-green hover:underline", children: "\u0E2A\u0E48\u0E07 QT \u2192" })] })) })] }, wo.id));
+                                    }) })] })) })] })] }));
+}
