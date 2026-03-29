@@ -20,10 +20,12 @@ beforeAll(async () => {
   // Truncate all tables in FK-safe order and re-seed
   await pool.query(`
     TRUNCATE
+      api_keys,
+      loaner_assignments, loaner_cars,
       integration_logs, webhook_events, audit_logs,
       notifications, message_reads, messages, chat_rooms,
       waiting_parts, documents, billing_records, job_summaries,
-      quotation_items, quotations, master_parts,
+      quotation_items, quotations, master_parts, master_job_types,
       work_orders, vehicles, service_centers,
       refresh_tokens, users
     RESTART IDENTITY CASCADE
@@ -75,6 +77,14 @@ beforeAll(async () => {
      VALUES ($1, $2, $3, $4, $5, TRUE)`,
     ['ศูนย์บริการทดสอบ', 'TEST-SC-001', 'Toyota', 'A', scUserRes.rows[0].id]
   );
+
+  // Seed loaner cars for loaner car tests
+  await pool.query(`
+    INSERT INTO loaner_cars (plate, brand, model, color, is_available)
+    VALUES ('ทล 1234', 'Toyota', 'Yaris', 'White', TRUE),
+           ('ทล 5678', 'Honda',  'City',  'Silver', FALSE)
+    ON CONFLICT (plate) DO NOTHING
+  `);
 });
 
 afterAll(async () => {

@@ -43,7 +43,8 @@ export function ServiceHistory() {
               {search ? `ไม่พบผลลัพธ์สำหรับ "${search}"` : 'ยังไม่มีประวัติใบงาน'}
             </div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[580px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['WO Number', 'ทะเบียน / รถ', 'ลูกค้า', 'ประเภท', 'สถานะ', 'วันที่ปิด'].map(h => (
@@ -77,6 +78,7 @@ export function ServiceHistory() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </CardBody>
       </Card>

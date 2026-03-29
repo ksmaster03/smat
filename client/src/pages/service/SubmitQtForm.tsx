@@ -224,7 +224,8 @@ export function SubmitQtForm() {
             }
           />
           <CardBody className="p-0">
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[480px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['รายการ','จำนวน','ราคา/หน่วย','รวม',''].map(h => (
@@ -268,6 +269,7 @@ export function SubmitQtForm() {
                 })}
               </tbody>
             </table>
+            </div>
 
             {/* Totals */}
             <div className="flex justify-end gap-6 px-4 py-4 border-t border-smat-border bg-smat-bg">

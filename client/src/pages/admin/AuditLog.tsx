@@ -55,7 +55,8 @@ export function AuditLog() {
           {isLoading ? (
             <div className="p-8 text-center text-smat-text3">กำลังโหลด...</div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[620px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['เวลา','ผู้ใช้','Action','Entity','รายละเอียด','IP'].map(h => (
@@ -94,6 +95,7 @@ export function AuditLog() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
 
           {total > 50 && (

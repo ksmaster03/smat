@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
-import { Badge } from '../../components/ui/Badge.js';
 
 interface ServiceCenter {
   id: string; code: string; name_th: string; brand: string; tier: string;
@@ -151,7 +150,8 @@ export function ServiceCentersAdmin() {
           {isLoading ? (
             <div className="p-6 text-center text-smat-text3 text-[13px]">กำลังโหลด...</div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[600px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['รหัส','ชื่อ','แบรนด์','Tier','โทร','WO','สถานะ',''].map(h => (
@@ -185,6 +185,7 @@ export function ServiceCentersAdmin() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </CardBody>
       </Card>

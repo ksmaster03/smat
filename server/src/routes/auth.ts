@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { validate } from '../middleware/validate.js';
@@ -9,6 +10,7 @@ import {
   hashToken, generateRefreshToken
 } from '../lib/jwt.js';
 import { sendSuccess, sendError } from '../lib/response.js';
+import { sendPasswordResetEmail } from '../lib/mailer.js';
 import { env } from '../env.js';
 const router = Router();
 
@@ -176,6 +178,136 @@ router.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
   );
   if (!rows[0]) return sendError(res, 'User not found', 404);
   return sendSuccess(res, rows[0]);
+});
+
+const forgotSchema = z.object({ email: z.string().email() });
+const resetSchema  = z.object({ token: z.string().min(1), newPassword: z.string().min(8) });
+const googleSchema = z.object({ access_token: z.string().min(1) });
+
+// POST /api/auth/forgot-password
+router.post('/forgot-password', validate(forgotSchema), async (req: Request, res: Response) => {
+  const { email } = req.body as { email: string };
+
+  const { rows } = await pool.query<{ id: string }>(
+    'SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL AND is_active = TRUE',
+    [email]
+  );
+
+  // Always return success to prevent email enumeration
+  if (!rows[0]) return sendSuccess(res, { message: 'If that email exists, a reset link has been sent.' });
+
+  // Invalidate any existing tokens for this user
+  await pool.query(
+    'UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+    [rows[0].id]
+  );
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = hashToken(token);
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await pool.query(
+    'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+    [rows[0].id, tokenHash, expiresAt]
+  );
+
+  const baseUrl = env.CLIENT_URL.split(',')[0].trim();
+  const resetLink = `${baseUrl}/reset-password?token=${token}`;
+  await sendPasswordResetEmail(email, resetLink);
+
+  return sendSuccess(res, { message: 'If that email exists, a reset link has been sent.' });
+});
+
+// POST /api/auth/reset-password
+router.post('/reset-password', validate(resetSchema), async (req: Request, res: Response) => {
+  const { token, newPassword } = req.body as { token: string; newPassword: string };
+
+  const tokenHash = hashToken(token);
+  const { rows } = await pool.query<{
+    id: string; user_id: string; expires_at: Date; used_at: Date | null;
+  }>(
+    'SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = $1',
+    [tokenHash]
+  );
+
+  const rec = rows[0];
+  if (!rec || rec.used_at || rec.expires_at < new Date()) {
+    return sendError(res, 'Invalid or expired reset token', 400);
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, rec.user_id]);
+    await client.query('UPDATE password_reset_tokens SET used_at = NOW() WHERE id = $1', [rec.id]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+
+  return sendSuccess(res, { message: 'Password reset successful. You can now log in.' });
+});
+
+// POST /api/auth/google/verify
+router.post('/google/verify', validate(googleSchema), async (req: Request, res: Response) => {
+  if (!env.GOOGLE_CLIENT_ID) return sendError(res, 'Google login is not configured', 503);
+
+  const { access_token } = req.body as { access_token: string };
+
+  let googleSub: string;
+  let googleEmail: string;
+  try {
+    const resp = await fetch('https://www.googleapis.com/oauth2/v1/userinfo?alt=json', {
+      headers: { Authorization: `Bearer ${access_token}` },
+    });
+    if (!resp.ok) return sendError(res, 'Invalid Google token', 401);
+    const info = await resp.json() as { id?: string; email?: string };
+    if (!info.email || !info.id) return sendError(res, 'Invalid Google token payload', 401);
+    googleSub   = info.id;
+    googleEmail = info.email;
+  } catch {
+    return sendError(res, 'Invalid Google token', 401);
+  }
+
+  const { rows } = await pool.query<{
+    id: string; email: string; full_name: string; role: string; is_active: boolean;
+  }>(
+    'SELECT id, email, full_name, role, is_active FROM users WHERE email = $1 AND deleted_at IS NULL',
+    [googleEmail]
+  );
+
+  const user = rows[0];
+  if (!user) return sendError(res, 'No account found for this Google account. Please contact Admin.', 403);
+  if (!user.is_active) return sendError(res, 'Account is disabled', 403);
+
+  // Link google_id on first Google login
+  await pool.query(
+    `UPDATE users SET google_id = $1, last_login_at = NOW()
+     WHERE id = $2 AND (google_id IS NULL OR google_id = $1)`,
+    [googleSub, user.id]
+  );
+
+  const tokenPayload = { sub: user.id, email: user.email, role: user.role };
+  const accessToken  = signAccessToken(tokenPayload);
+  const rawRefresh   = generateRefreshToken();
+  const refreshHash  = hashToken(rawRefresh);
+  const expiresAt    = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  await pool.query(
+    'INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+    [user.id, refreshHash, expiresAt]
+  );
+
+  res.cookie('smat_rt', rawRefresh, COOKIE_OPTS);
+
+  return sendSuccess(res, {
+    accessToken,
+    user: { id: user.id, email: user.email, fullName: user.full_name, role: user.role },
+  });
 });
 
 export default router;

@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useChat } from '../../hooks/useChat.js';
-import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
+import { Card } from '../../components/ui/Card.js';
 
 const ROLE_COLORS: Record<string, string> = {
   cs_officer:     'bg-smat-blue-lt text-smat-blue',

@@ -12,6 +12,12 @@ const schema = z.object({
   SF_WEBHOOK_SECRET: z.string().default('dev-secret'),
   BILLONE_WEBHOOK_SECRET: z.string().default('dev-secret'),
   ANTHROPIC_API_KEY: z.string().default(''),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().default('noreply@smat.co.th'),
+  GOOGLE_CLIENT_ID: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);

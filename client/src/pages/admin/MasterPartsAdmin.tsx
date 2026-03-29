@@ -73,7 +73,7 @@ export function MasterPartsAdmin() {
           <CardHeader title="เพิ่มรายการใหม่" />
           <CardBody>
             <form onSubmit={handleSubmit(d => create.mutate(d))}>
-              <div className="grid grid-cols-4 gap-3 mb-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                 {[
                   { name: 'code' as const,   label: 'รหัส',        placeholder: 'PT-0001' },
                   { name: 'nameTh' as const, label: 'ชื่อไทย',      placeholder: 'กรองน้ำมัน' },
@@ -134,7 +134,8 @@ export function MasterPartsAdmin() {
           }
         />
         <CardBody className="p-0">
-          <table className="w-full border-collapse">
+          <div className="overflow-x-auto">
+          <table className="w-full border-collapse min-w-[600px]">
             <thead>
               <tr className="bg-smat-bg border-b border-smat-border">
                 {['รหัส','ชื่อ (TH)','ประเภท','แบรนด์','ราคา (min-max)','หน่วย','สถานะ'].map(h => (
@@ -165,6 +166,7 @@ export function MasterPartsAdmin() {
               ))}
             </tbody>
           </table>
+          </div>
         </CardBody>
       </Card>
     </>

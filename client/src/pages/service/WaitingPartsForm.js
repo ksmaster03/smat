@@ -2,7 +2,6 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
@@ -15,7 +14,6 @@ const schema = z.object({
     notes: z.string().optional(),
 });
 export function WaitingPartsForm() {
-    const navigate = useNavigate();
     const qc = useQueryClient();
     const { data: list = [] } = useQuery({
         queryKey: ['waiting-parts'],

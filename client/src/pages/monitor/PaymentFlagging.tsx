@@ -1,6 +1,5 @@
 import { useBillingList, useMarkPaid } from '../../hooks/useBilling.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
-import { StatCard } from '../../components/ui/StatCard.js';
 import { useState } from 'react';
 
 const FLAG_CONFIG = {
@@ -58,7 +57,8 @@ export function PaymentFlagging() {
           ) : list.length === 0 ? (
             <div className="p-8 text-center text-smat-text3 text-[13px]">ไม่มีรายการ</div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[620px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['WO','ทะเบียน','ลูกค้า','Invoice','วันที่','ยอด VAT','Flag',''].map(h => (
@@ -108,6 +108,7 @@ export function PaymentFlagging() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </CardBody>
       </Card>

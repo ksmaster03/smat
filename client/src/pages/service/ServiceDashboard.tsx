@@ -34,7 +34,7 @@ export function ServiceDashboard() {
         navItems={navItems}
         activeClass="bg-smat-green-lt text-smat-green"
       />
-      <main className="flex-1 p-7 overflow-x-hidden min-w-0">
+      <main className="flex-1 p-4 md:p-7 overflow-x-hidden min-w-0">
         {isRoot ? <ServiceOverview /> : <Outlet />}
       </main>
     </AppShell>
@@ -52,7 +52,7 @@ function ServiceOverview() {
       <h1 className="font-display text-xl font-bold text-smat-text mb-1">ภาพรวมวันนี้</h1>
       <p className="text-[13px] text-smat-text2 mb-5">{today}</p>
 
-      <div className="grid grid-cols-4 gap-3.5 mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-5">
         <StatCard label="กำลังซ่อม"        value={87}  color="teal"   />
         <StatCard label="รอส่ง QT"          value={3}   color="orange" delta="รีบส่ง" />
         <StatCard label="รออะไหล่"          value={2}   color="purple" />
@@ -74,7 +74,8 @@ function ServiceOverview() {
           {items.length === 0 ? (
             <div className="p-6 text-center text-[13px] text-smat-text3">ไม่มีงานกำลังดำเนินการ</div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[500px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['WO Number','ทะเบียน / รถ','ประเภท','สถานะ',''].map(h => (
@@ -99,6 +100,7 @@ function ServiceOverview() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </CardBody>
       </Card>

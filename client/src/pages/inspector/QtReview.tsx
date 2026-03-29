@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 import { useReviewQuotation } from '../../hooks/useQuotations.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
-import { Badge } from '../../components/ui/Badge.js';
 
 type ReviewAction = 'approved' | 'rejected' | 'partially_approved';
 
@@ -25,7 +24,7 @@ export function QtReview() {
   const [note, setNote]         = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const { data: qt, isLoading } = useQuery({
+  const { data: _qt, isLoading } = useQuery({
     queryKey: ['quotation-detail', id],
     queryFn: () => api.get(`/quotations?workOrderId=`).then(r => {
       // We'll load from the queue endpoint detail — for now show from queue
@@ -74,7 +73,7 @@ export function QtReview() {
       <h1 className="font-display text-xl font-bold text-smat-text mb-1">ตรวจสอบ QT</h1>
       <p className="text-[13px] text-smat-text2 mb-5">{qtItem.wo_number} · {qtItem.plate} · {qtItem.center_name}</p>
 
-      <div className="grid grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Left: QT Info */}
         <div className="space-y-4">
           <Card>

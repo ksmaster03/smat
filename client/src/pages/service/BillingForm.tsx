@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { useNavigate } from 'react-router-dom';
 import { useCreateBilling, useBillingList, useMarkPaid } from '../../hooks/useBilling.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
-import { Badge } from '../../components/ui/Badge.js';
 
 const schema = z.object({
   workOrderId:   z.string().uuid('กรุณาระบุ WO'),
@@ -31,12 +30,10 @@ export function BillingForm() {
   const markPaid = useMarkPaid();
   const { data: billingList = [] } = useBillingList();
 
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { billingDate: new Date().toISOString().split('T')[0] },
   });
-
-  const exclVat = Number(watch('amountExclVat')) || 0;
 
   // Auto-calculate VAT
   const handleAmtChange = (val: string) => {

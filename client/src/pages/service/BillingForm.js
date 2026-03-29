@@ -25,11 +25,10 @@ export function BillingForm() {
     const createBilling = useCreateBilling();
     const markPaid = useMarkPaid();
     const { data: billingList = [] } = useBillingList();
-    const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm({
+    const { register, handleSubmit, setValue, formState: { errors } } = useForm({
         resolver: zodResolver(schema),
         defaultValues: { billingDate: new Date().toISOString().split('T')[0] },
     });
-    const exclVat = Number(watch('amountExclVat')) || 0;
     // Auto-calculate VAT
     const handleAmtChange = (val) => {
         const amt = Number(val) || 0;

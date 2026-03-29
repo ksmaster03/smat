@@ -65,7 +65,7 @@ export function RoiDashboard() {
 
       {/* WO Stats */}
       <p className="text-[11px] font-bold text-smat-text3 uppercase tracking-wider mb-3">Work Orders</p>
-      <div className="grid grid-cols-4 gap-3.5 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-6">
         <StatCard label="WO ทั้งหมด"     value={overview.totalWo.toLocaleString()} color="blue"   />
         <StatCard label="ปิดงานแล้ว"      value={overview.closedWo.toLocaleString()} color="green" />
         <StatCard label="กำลังซ่อม"       value={overview.inServiceWo} color="teal"   />
@@ -73,7 +73,7 @@ export function RoiDashboard() {
       </div>
 
       {/* QT & Billing side-by-side */}
-      <div className="grid grid-cols-2 gap-5 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
         <Card>
           <CardHeader title="Quotation Stats" />
           <CardBody>
@@ -121,7 +121,7 @@ export function RoiDashboard() {
       <Card>
         <CardHeader title="ข้อมูลระบบ" />
         <CardBody>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
               ['ผู้ใช้งาน',     users.total,          'blue'],
               ['CS Officers',   users.csOfficers,     'blue'],

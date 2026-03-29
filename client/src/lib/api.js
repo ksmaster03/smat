@@ -13,18 +13,33 @@ api.interceptors.request.use((config) => {
 });
 let isRefreshing = false;
 let queue = [];
+function flushQueue(token) {
+    queue.forEach(({ resolve }) => resolve(token));
+    queue = [];
+}
+function rejectQueue(err) {
+    queue.forEach(({ reject }) => reject(err));
+    queue = [];
+}
 // Auto-refresh on 401
 api.interceptors.response.use((r) => r, async (error) => {
     const original = error.config;
-    if (error.response?.status !== 401 || original._retry) {
+    // Don't retry on non-401, already-retried, or the refresh endpoint itself
+    if (error.response?.status !== 401 ||
+        original._retry ||
+        original.url?.includes('/auth/refresh')) {
         return Promise.reject(error);
     }
     original._retry = true;
+    // Queue concurrent 401s while refresh is in-flight
     if (isRefreshing) {
-        return new Promise((resolve) => {
-            queue.push((token) => {
-                original.headers.Authorization = `Bearer ${token}`;
-                resolve(api(original));
+        return new Promise((resolve, reject) => {
+            queue.push({
+                resolve: (token) => {
+                    original.headers.Authorization = `Bearer ${token}`;
+                    resolve(api(original));
+                },
+                reject,
             });
         });
     }
@@ -33,15 +48,15 @@ api.interceptors.response.use((r) => r, async (error) => {
         const { data } = await axios.post('/api/auth/refresh', {}, { withCredentials: true });
         const newToken = data.data.accessToken;
         useAuthStore.getState().setAccessToken(newToken);
-        queue.forEach((cb) => cb(newToken));
-        queue = [];
+        flushQueue(newToken);
         original.headers.Authorization = `Bearer ${newToken}`;
         return api(original);
     }
-    catch {
+    catch (refreshErr) {
+        rejectQueue(refreshErr);
         useAuthStore.getState().clearAuth();
         window.location.href = '/login';
-        return Promise.reject(error);
+        return Promise.reject(refreshErr);
     }
     finally {
         isRefreshing = false;

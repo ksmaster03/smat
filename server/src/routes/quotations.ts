@@ -189,4 +189,121 @@ router.patch('/:id/review', requireRole('inspector','admin'), validate(approveSc
   }
 });
 
+// GET /api/quotations/history — reviewed quotations (inspector + admin)
+router.get('/history', requireRole('inspector', 'admin'), async (req: AuthRequest, res: Response) => {
+  const search   = (req.query.search   as string | undefined) ?? '';
+  const from     = (req.query.from     as string | undefined);
+  const to       = (req.query.to       as string | undefined);
+  const status   = (req.query.status   as string | undefined);
+  const page     = Math.max(1, parseInt(req.query.page  as string ?? '1', 10));
+  const limit    = Math.min(100, Math.max(1, parseInt(req.query.limit as string ?? '50', 10)));
+  const offset   = (page - 1) * limit;
+
+  const conditions: string[] = ["q.status != 'pending'", 'q.deleted_at IS NULL'];
+  const params: unknown[]    = [];
+  let p = 1;
+
+  if (search) {
+    conditions.push(`(wo.wo_number ILIKE $${p} OR v.plate ILIKE $${p} OR v.customer_name ILIKE $${p} OR sc.name_th ILIKE $${p})`);
+    params.push(`%${search}%`); p++;
+  }
+  if (status) {
+    conditions.push(`q.status = $${p}`); params.push(status); p++;
+  }
+  if (from) {
+    conditions.push(`q.reviewed_at >= $${p}`); params.push(from); p++;
+  }
+  if (to) {
+    conditions.push(`q.reviewed_at < ($${p}::date + interval '1 day')`); params.push(to); p++;
+  }
+
+  const where = conditions.join(' AND ');
+
+  const [dataRes, countRes] = await Promise.all([
+    pool.query(
+      `SELECT
+         q.id, q.status, q.grand_total, q.ai_confidence, q.reviewed_at,
+         q.rejection_reason, q.rejection_note,
+         wo.wo_number, wo.service_type, wo.emergency_flag,
+         v.plate, v.brand AS vehicle_brand, v.model AS vehicle_model, v.customer_name,
+         sc.name_th AS center_name,
+         u_sub.full_name AS submitted_by_name,
+         u_rev.full_name AS reviewed_by_name
+       FROM quotations q
+       JOIN work_orders wo ON wo.id = q.work_order_id
+       JOIN vehicles v ON v.id = wo.vehicle_id
+       LEFT JOIN service_centers sc ON sc.id = q.service_center_id
+       JOIN users u_sub ON u_sub.id = q.submitted_by
+       LEFT JOIN users u_rev ON u_rev.id = q.reviewed_by
+       WHERE ${where}
+       ORDER BY q.reviewed_at DESC
+       LIMIT ${limit} OFFSET ${offset}`,
+      params
+    ),
+    pool.query(
+      `SELECT COUNT(*) AS total
+       FROM quotations q
+       JOIN work_orders wo ON wo.id = q.work_order_id
+       JOIN vehicles v ON v.id = wo.vehicle_id
+       LEFT JOIN service_centers sc ON sc.id = q.service_center_id
+       WHERE ${where}`,
+      params
+    ),
+  ]);
+
+  return sendSuccess(res, {
+    items: dataRes.rows,
+    total: parseInt(countRes.rows[0].total, 10),
+    page,
+    limit,
+  });
+});
+
+// GET /api/quotations/reject-stats  (inspector + admin)
+router.get('/reject-stats', requireRole('inspector', 'admin'), async (_req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query(`
+    SELECT
+      sc.id   AS center_id,
+      sc.name_th AS center_name,
+      COUNT(q.id) FILTER (WHERE q.reviewed_at IS NOT NULL) AS total_reviewed,
+      COUNT(q.id) FILTER (WHERE q.status = 'rejected') AS rejected,
+      ROUND(
+        100.0 * COUNT(q.id) FILTER (WHERE q.status = 'rejected')
+          / NULLIF(COUNT(q.id) FILTER (WHERE q.reviewed_at IS NOT NULL), 0),
+        1
+      ) AS reject_rate,
+      (
+        SELECT q2.rejection_reason
+        FROM quotations q2
+        WHERE q2.service_center_id = sc.id
+          AND q2.status = 'rejected'
+          AND q2.rejection_reason IS NOT NULL
+          AND q2.deleted_at IS NULL
+        GROUP BY q2.rejection_reason
+        ORDER BY COUNT(*) DESC
+        LIMIT 1
+      ) AS top_reason
+    FROM service_centers sc
+    LEFT JOIN quotations q ON q.service_center_id = sc.id AND q.deleted_at IS NULL
+    GROUP BY sc.id, sc.name_th
+    ORDER BY reject_rate DESC NULLS LAST
+  `);
+  return sendSuccess(res, rows);
+});
+
+// GET /api/quotations/reject-reasons  (inspector + admin)
+router.get('/reject-reasons', requireRole('inspector', 'admin'), async (_req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query(`
+    SELECT
+      COALESCE(rejection_reason, 'ไม่ระบุเหตุผล') AS reason,
+      COUNT(*) AS count
+    FROM quotations
+    WHERE status = 'rejected' AND deleted_at IS NULL
+    GROUP BY rejection_reason
+    ORDER BY count DESC
+    LIMIT 20
+  `);
+  return sendSuccess(res, rows);
+});
+
 export default router;

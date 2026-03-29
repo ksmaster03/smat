@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import { LoginPage } from './pages/LoginPage.js';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.js';
 import { UnauthorizedPage } from './pages/UnauthorizedPage.js';
 import { CsDashboard } from './pages/cs/CsDashboard.js';
 import { WoInbox } from './pages/cs/WoInbox.js';
@@ -12,8 +13,16 @@ import { ServiceCentersAdmin } from './pages/admin/ServiceCentersAdmin.js';
 import { AuditLog } from './pages/admin/AuditLog.js';
 import { RoiDashboard } from './pages/admin/RoiDashboard.js';
 import { ExportCenter } from './pages/admin/ExportCenter.js';
+import { JobTypesAdmin } from './pages/admin/JobTypesAdmin.js';
+import { ApiKeyManagement } from './pages/admin/ApiKeyManagement.js';
+import { AiConfig } from './pages/admin/AiConfig.js';
+import { SecuritySettings } from './pages/admin/SecuritySettings.js';
 import { InspectorDashboard } from './pages/inspector/InspectorDashboard.js';
 import { QtReview } from './pages/inspector/QtReview.js';
+import { RetroactiveApproval } from './pages/inspector/RetroactiveApproval.js';
+import { RejectAnalytics } from './pages/inspector/RejectAnalytics.js';
+import { InspectorMessages } from './pages/inspector/InspectorMessages.js';
+import { InspectorHistory } from './pages/inspector/InspectorHistory.js';
 import { ServiceDashboard } from './pages/service/ServiceDashboard.js';
 import { SubmitQtForm } from './pages/service/SubmitQtForm.js';
 import { JobSummaryForm } from './pages/service/JobSummaryForm.js';
@@ -25,7 +34,13 @@ import { ServiceHistory } from './pages/service/ServiceHistory.js';
 import { MonitorDashboard } from './pages/monitor/MonitorDashboard.js';
 import { PaymentFlagging } from './pages/monitor/PaymentFlagging.js';
 import { IntegrationHub } from './pages/monitor/IntegrationHub.js';
+import { Reports } from './pages/monitor/Reports.js';
+import { MonitorAuditLog } from './pages/monitor/MonitorAuditLog.js';
 import { ChatPage } from './pages/shared/ChatPage.js';
+import { CsMessages } from './pages/cs/CsMessages.js';
+import { TrackWo } from './pages/cs/TrackWo.js';
+import { LoanerCar } from './pages/cs/LoanerCar.js';
+import { CsHistory } from './pages/cs/CsHistory.js';
 import { RequireAuth } from './components/auth/RequireAuth.js';
 import { useAuthStore } from './stores/auth.js';
 import { useNotifications } from './hooks/useNotifications.js';
@@ -54,20 +69,15 @@ function HomeRedirect() {
   return <Navigate to={routes[user.role] ?? '/login'} replace />;
 }
 
-function PlaceholderPage({ label }: { label: string }) {
-  return (
-    <div className="flex items-center justify-center h-64 font-display text-xl text-smat-text2">{label}</div>
-  );
-}
-
 export default function App() {
   return (
     <>
       <AppInit />
       <Routes>
-        <Route path="/login"        element={<LoginPage />} />
-        <Route path="/unauthorized" element={<UnauthorizedPage />} />
-        <Route path="/"             element={<HomeRedirect />} />
+        <Route path="/login"          element={<LoginPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/unauthorized"   element={<UnauthorizedPage />} />
+        <Route path="/"               element={<HomeRedirect />} />
 
         {/* Customer Service */}
         <Route path="/cs" element={<RequireAuth allowedRoles={['cs_officer','admin']}><CsDashboard /></RequireAuth>}>
@@ -75,10 +85,10 @@ export default function App() {
           <Route path="inbox"    element={<WoInbox />} />
           <Route path="wo/:id"   element={<WoDetail />} />
           <Route path="chat/:woId" element={<ChatPage />} />
-          <Route path="track"    element={<PlaceholderPage label="ตรวจสอบสถานะ" />} />
-          <Route path="loaner"   element={<PlaceholderPage label="รถสำรอง" />} />
-          <Route path="messages" element={<PlaceholderPage label="ข้อความ" />} />
-          <Route path="history"  element={<PlaceholderPage label="ประวัติใบงาน" />} />
+          <Route path="track"    element={<TrackWo />} />
+          <Route path="loaner"   element={<LoanerCar />} />
+          <Route path="messages" element={<CsMessages />} />
+          <Route path="history"  element={<CsHistory />} />
         </Route>
 
         {/* Service Center */}
@@ -99,8 +109,10 @@ export default function App() {
           <Route index             element={<Navigate to="/inspector/queue" replace />} />
           <Route path="review/:id" element={<QtReview />} />
           <Route path="chat/:woId" element={<ChatPage />} />
-          <Route path="history"    element={<PlaceholderPage label="ประวัติการอนุมัติ" />} />
-          <Route path="messages"   element={<PlaceholderPage label="รายการข้อความ" />} />
+          <Route path="retroactive"      element={<RetroactiveApproval />} />
+          <Route path="reject-analytics" element={<RejectAnalytics />} />
+          <Route path="history"    element={<InspectorHistory />} />
+          <Route path="messages"   element={<InspectorMessages />} />
         </Route>
 
         {/* SF Monitor */}
@@ -108,8 +120,8 @@ export default function App() {
           <Route index                element={<Navigate to="/monitor" replace />} />
           <Route path="payment"       element={<PaymentFlagging />} />
           <Route path="integrations"  element={<IntegrationHub />} />
-          <Route path="reports"       element={<PlaceholderPage label="รายงาน" />} />
-          <Route path="audit"         element={<PlaceholderPage label="Audit Log" />} />
+          <Route path="reports"       element={<Reports />} />
+          <Route path="audit"         element={<MonitorAuditLog />} />
         </Route>
 
         {/* Admin — FULLY WIRED */}
@@ -118,9 +130,13 @@ export default function App() {
           <Route path="users"          element={<UserManagement />} />
           <Route path="master/parts"   element={<MasterPartsAdmin />} />
           <Route path="master/centers" element={<ServiceCentersAdmin />} />
-          <Route path="roi"            element={<RoiDashboard />} />
+          <Route path="roi"              element={<RoiDashboard />} />
           <Route path="audit"          element={<AuditLog />} />
           <Route path="export"         element={<ExportCenter />} />
+          <Route path="master/job-types" element={<JobTypesAdmin />} />
+          <Route path="api-keys"       element={<ApiKeyManagement />} />
+          <Route path="ai-config"      element={<AiConfig />} />
+          <Route path="security"       element={<SecuritySettings />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

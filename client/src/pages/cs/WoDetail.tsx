@@ -1,7 +1,6 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useWorkOrder } from '../../hooks/useWorkOrders.js';
 import { useQuotations } from '../../hooks/useQuotations.js';
-import { useUpdateWoStatus } from '../../hooks/useWorkOrders.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
 import { WoStatusBadge, QtStatusBadge } from '../../components/ui/WoStatusBadge.js';
 import { Badge } from '../../components/ui/Badge.js';
@@ -13,7 +12,6 @@ export function WoDetail() {
   const navigate = useNavigate();
   const { data: wo, isLoading } = useWorkOrder(id);
   const { data: quotations = [] } = useQuotations(id);
-  const updateStatus = useUpdateWoStatus();
 
   if (isLoading) return <div className="p-8 text-center text-smat-text3">กำลังโหลด...</div>;
   if (!wo) return <div className="p-8 text-center text-smat-red">ไม่พบข้อมูล</div>;
@@ -40,7 +38,8 @@ export function WoDetail() {
       {/* Status Tracker */}
       <Card className="mb-5">
         <CardBody>
-          <div className="flex items-center relative pb-4">
+          <div className="overflow-x-auto">
+          <div className="flex items-center relative pb-4 min-w-[480px]">
             {STEPS.map((step, i) => (
               <div key={step} className="flex-1 flex flex-col items-center relative">
                 {i < STEPS.length - 1 && (
@@ -59,10 +58,11 @@ export function WoDetail() {
               </div>
             ))}
           </div>
+          </div>
         </CardBody>
       </Card>
 
-      <div className="grid grid-cols-2 gap-5 mb-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
         {/* Vehicle Info */}
         <Card>
           <CardHeader title="ข้อมูลรถ & ลูกค้า" />
@@ -128,7 +128,8 @@ export function WoDetail() {
                     ฿{Number(qt.grand_total).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                   </p>
                 </div>
-                <table className="w-full border-collapse text-[12px]">
+                <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-[12px] min-w-[420px]">
                   <thead>
                     <tr className="border-b border-smat-border">
                       {['รายการ','จำนวน','ราคา/หน่วย','รวม','ราคา'].map(h => (
@@ -152,6 +153,7 @@ export function WoDetail() {
                     ))}
                   </tbody>
                 </table>
+                </div>
                 <div className="flex justify-end gap-4 mt-3 text-[12px]">
                   <span className="text-smat-text2">ก่อน VAT: <span className="font-mono font-bold">฿{Number(qt.total_amount).toLocaleString()}</span></span>
                   <span className="text-smat-text2">VAT 7%: <span className="font-mono font-bold">฿{Number(qt.vat_amount).toLocaleString()}</span></span>

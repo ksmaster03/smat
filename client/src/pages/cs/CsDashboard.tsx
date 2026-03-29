@@ -24,7 +24,7 @@ export function CsDashboard() {
         navItems={navItems}
         activeClass="bg-smat-blue-lt text-smat-blue"
       />
-      <main className="flex-1 p-7 overflow-x-hidden min-w-0">
+      <main className="flex-1 p-4 md:p-7 overflow-x-hidden min-w-0">
         <Outlet />
       </main>
     </AppShell>

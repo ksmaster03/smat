@@ -167,7 +167,8 @@ export function IntegrationHub() {
           ) : events.length === 0 ? (
             <div className="p-8 text-center text-smat-text3 text-[13px]">ไม่มีรายการ</div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[640px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['Source','Event Type','Status','Error','เวลาที่รับ','Processed At',''].map(h => (
@@ -219,6 +220,7 @@ export function IntegrationHub() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
 
           {total > 20 && (

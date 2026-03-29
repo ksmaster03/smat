@@ -30,6 +30,7 @@ import integrationsRouter  from './routes/integrations.js';
 import pdfRouter           from './routes/pdf.js';
 import aiAnalysisRouter    from './routes/aiAnalysis.js';
 import badgesRouter        from './routes/badges.js';
+import mfaRouter           from './routes/mfa.js';
 import { sendError } from './lib/response.js';
 
 const logger = pino({ level: env.NODE_ENV === 'production' ? 'info' : 'debug' });
@@ -72,6 +73,7 @@ app.use('/api/integrations',    integrationsRouter);
 app.use('/api/pdf',             pdfRouter);
 app.use('/api/ai',             aiAnalysisRouter);
 app.use('/api/badges',         badgesRouter);
+app.use('/api/mfa',            mfaRouter);
 
 app.get('/api/health', async (_req, res) => {
   const mem = process.memoryUsage();

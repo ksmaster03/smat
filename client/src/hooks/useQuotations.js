@@ -25,6 +25,13 @@ export function useSubmitQuotation() {
         },
     });
 }
+export function useRejectStats() {
+    return useQuery({
+        queryKey: ['quotations', 'reject-stats'],
+        queryFn: () => api.get('/quotations/reject-stats').then(r => r.data.data),
+        staleTime: 60000,
+    });
+}
 export function useReviewQuotation() {
     const qc = useQueryClient();
     return useMutation({

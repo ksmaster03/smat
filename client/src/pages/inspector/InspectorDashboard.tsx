@@ -14,9 +14,11 @@ export function InspectorDashboard() {
   const { data: badges } = useBadges();
 
   const navItems: NavItem[] = [
-    { id: 'i-queue',    icon: '📋', label: 'คิวรออนุมัติ',         path: '/inspector/queue',    badge: badges?.pending_review },
-    { id: 'i-history',  icon: '📊', label: 'ประวัติการอนุมัติ',    path: '/inspector/history' },
-    { id: 'i-messages', icon: '💬', label: 'ข้อความ / Chat',        path: '/inspector/messages', badge: badges?.unread_messages },
+    { id: 'i-queue',     icon: '📋', label: 'คิวรออนุมัติ',         path: '/inspector/queue',            badge: badges?.pending_review },
+    { id: 'i-retro',     icon: '🔁', label: 'อนุมัติย้อนหลัง',      path: '/inspector/retroactive' },
+    { id: 'i-analytics', icon: '📊', label: 'วิเคราะห์การปฏิเสธ',   path: '/inspector/reject-analytics' },
+    { id: 'i-history',   icon: '🗂️', label: 'ประวัติการอนุมัติ',    path: '/inspector/history' },
+    { id: 'i-messages',  icon: '💬', label: 'ข้อความ / Chat',        path: '/inspector/messages',         badge: badges?.unread_messages },
   ];
 
   return (
@@ -29,7 +31,7 @@ export function InspectorDashboard() {
         navItems={navItems}
         activeClass="bg-smat-orange-lt text-smat-orange"
       />
-      <main className="flex-1 p-7 overflow-x-hidden min-w-0">
+      <main className="flex-1 p-4 md:p-7 overflow-x-hidden min-w-0">
         {isRoot ? <InspectorOverview /> : <Outlet />}
       </main>
     </AppShell>
@@ -48,7 +50,7 @@ function InspectorOverview() {
       <h1 className="font-display text-xl font-bold text-smat-text mb-1">Inspector — คิวอนุมัติ</h1>
       <p className="text-[13px] text-smat-text2 mb-5">ใบเสนอราคาที่รอการตรวจสอบ</p>
 
-      <div className="grid grid-cols-4 gap-3.5 mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-5">
         <StatCard label="รออนุมัติทั้งหมด" value={queue.length}        color="orange" />
         <StatCard label="Emergency"         value={emergency.length}    color="red" />
         <StatCard label="> ฿5,000"          value={normal.length}       color="purple" />
@@ -70,10 +72,13 @@ function InspectorOverview() {
           ) : queue.length === 0 ? (
             <div className="p-8 text-center text-smat-text3 text-[13px]">ไม่มีรายการรออนุมัติ ✓</div>
           ) : (
+            <>
+            {/* Desktop table */}
+            <div className="hidden sm:block overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
-                  {['WO Number','ทะเบียน','ประเภท','ศูนย์','ยอดรวม','AI%','เวลา',''].map(h => (
+                  {['WO Number','ทะเบียน','ประเภท','ศูนย์','ยอดรวม','AI%',''].map(h => (
                     <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold text-smat-text3 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -85,7 +90,8 @@ function InspectorOverview() {
                   created_at: string; emergency_flag: boolean;
                 }) => (
                   <tr key={qt.id}
-                    className={`border-b border-smat-border last:border-0 hover:bg-smat-bg ${qt.emergency_flag ? 'bg-red-50' : ''}`}>
+                    onClick={() => navigate(`/inspector/review/${qt.id}`)}
+                    className={`border-b border-smat-border last:border-0 hover:bg-smat-bg cursor-pointer ${qt.emergency_flag ? 'bg-red-50' : ''}`}>
                     <td className="px-4 py-3 font-mono text-[12px] text-smat-blue font-semibold">{qt.wo_number}</td>
                     <td className="px-4 py-3 text-[12px] font-semibold">{qt.plate}</td>
                     <td className="px-4 py-3">
@@ -102,20 +108,48 @@ function InspectorOverview() {
                     <td className="px-4 py-3 font-mono text-[11px] text-smat-teal">
                       {qt.ai_confidence ? `${qt.ai_confidence}%` : '—'}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[10px] text-smat-text3">
-                      {new Date(qt.created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => navigate(`/inspector/review/${qt.id}`)}
-                        className="px-3 py-1.5 text-[11px] font-bold bg-smat-orange-lt text-smat-orange border border-yellow-300 rounded-[6px] hover:bg-smat-orange hover:text-white transition-all">
+                    <td className="px-4 py-3 text-right">
+                      <span className="px-3 py-1.5 text-[11px] font-bold bg-smat-orange-lt text-smat-orange border border-yellow-300 rounded-[6px]">
                         ตรวจสอบ →
-                      </button>
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
+
+            {/* Mobile card list */}
+            <div className="sm:hidden divide-y divide-smat-border">
+              {queue.map((qt: {
+                id: string; wo_number: string; plate: string; service_type: string;
+                center_name: string; grand_total: number; ai_confidence: number | null;
+                created_at: string; emergency_flag: boolean;
+              }) => (
+                <button key={qt.id} onClick={() => navigate(`/inspector/review/${qt.id}`)}
+                  className={`w-full text-left px-4 py-3 hover:bg-smat-bg transition-all ${qt.emergency_flag ? 'bg-red-50' : ''}`}>
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <span className="font-mono text-[12px] text-smat-blue font-semibold">{qt.wo_number}</span>
+                    {qt.emergency_flag
+                      ? <Badge variant="red">🚨 Emergency</Badge>
+                      : <Badge variant="blue">{qt.service_type}</Badge>}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-[13px]">{qt.plate}</p>
+                      <p className="text-[11px] text-smat-text3">{qt.center_name ?? '—'}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className={`font-mono text-[13px] font-bold ${Number(qt.grand_total) > 5000 ? 'text-smat-orange' : 'text-smat-green'}`}>
+                        ฿{Number(qt.grand_total).toLocaleString()}
+                      </p>
+                      {qt.ai_confidence && <p className="font-mono text-[10px] text-smat-teal">AI {qt.ai_confidence}%</p>}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+            </>
           )}
         </CardBody>
       </Card>

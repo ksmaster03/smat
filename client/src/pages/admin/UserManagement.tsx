@@ -153,7 +153,8 @@ export function UserManagement() {
           {isLoading ? (
             <div className="p-8 text-center text-smat-text3">กำลังโหลด...</div>
           ) : (
-            <table className="w-full border-collapse">
+            <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-[640px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
                   {['ชื่อ','อีเมล','Role','แผนก','เข้าล่าสุด','สถานะ',''].map(h => (
@@ -195,12 +196,13 @@ export function UserManagement() {
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </CardBody>
       </Card>
 
       {/* Role Summary */}
-      <div className="grid grid-cols-5 gap-3 mt-5">
+      <div className="grid grid-cols-3 md:grid-cols-5 gap-3 mt-5">
         {Object.entries(ROLE_LABELS).map(([role, r]) => (
           <div key={role} className="bg-white border border-smat-border rounded-smat p-3 text-center shadow-smat">
             <p className={`text-[20px] font-bold font-mono mb-0.5 text-smat-${r.variant === 'blue' ? 'blue' : r.variant === 'green' ? 'green' : r.variant === 'orange' ? 'orange' : r.variant === 'teal' ? 'teal' : 'purple'}`}>
@@ -214,8 +216,8 @@ export function UserManagement() {
   );
 }
 
-function ResetPasswordModal({ userId, onClose, onConfirm, loading }: {
-  userId: string; onClose: () => void; onConfirm: (pwd: string) => void; loading: boolean;
+function ResetPasswordModal({ onClose, onConfirm, loading }: {
+  userId?: string; onClose: () => void; onConfirm: (pwd: string) => void; loading: boolean;
 }) {
   const [pwd, setPwd] = useState('');
   return (

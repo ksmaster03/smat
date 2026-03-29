@@ -29,7 +29,7 @@ export function MonitorDashboard() {
         navItems={navItems}
         activeClass="bg-smat-purple-lt text-smat-purple"
       />
-      <main className="flex-1 p-7 overflow-x-hidden min-w-0">
+      <main className="flex-1 p-4 md:p-7 overflow-x-hidden min-w-0">
         {isRoot ? <MonitorOverview /> : <Outlet />}
       </main>
     </AppShell>
@@ -73,7 +73,7 @@ function MonitorOverview() {
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-3.5 mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-5">
         <StatCard label="WO ทั้งหมด (YTD)"   value={total.toLocaleString() || '38,632'} color="blue"   />
         <StatCard label="กำลังซ่อม"           value={inService}                          color="teal"   />
         <StatCard label="รออนุมัติ QT"        value={pending}                            color="orange" />
@@ -84,7 +84,8 @@ function MonitorOverview() {
       <Card className="mb-5">
         <CardHeader title="Work Order Flow" subtitle="lifecycle ของ WO ทั้งหมด" />
         <CardBody>
-          <div className="flex items-center justify-between">
+          <div className="overflow-x-auto">
+          <div className="flex items-center justify-between min-w-[520px]">
             {[
               { label: 'Salesforce',        icon: '☁️', color: 'bg-blue-100 text-smat-blue' },
               { label: 'CS / Scheduled',    icon: '📋', color: 'bg-smat-bg text-smat-text2' },
@@ -104,6 +105,7 @@ function MonitorOverview() {
               </div>
             ))}
           </div>
+          </div>
         </CardBody>
       </Card>
 
@@ -119,20 +121,25 @@ function MonitorOverview() {
         />
         <CardBody className="p-0">
           {syncItems.map((item) => (
-            <div key={item.name} className="flex items-center gap-3 px-5 py-3 border-b border-smat-border last:border-0">
-              <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
+            <div key={item.name} className="flex items-start md:items-center gap-3 px-4 md:px-5 py-3 border-b border-smat-border last:border-0">
+              <div className={`w-2 h-2 rounded-full flex-shrink-0 mt-1.5 md:mt-0 ${
                 item.status === 'ok'   ? 'bg-smat-green' :
                 item.status === 'warn' ? 'bg-smat-orange' : 'bg-smat-red'
               }`} />
-              <p className="text-[13px] font-semibold text-smat-text flex-1">{item.name}</p>
-              <p className="font-mono text-[11px] text-smat-text2 min-w-[140px]">{item.count}</p>
-              <p className={`text-[11px] font-bold min-w-[80px] text-right ${
-                item.status === 'ok'   ? 'text-smat-green' :
-                item.status === 'warn' ? 'text-smat-orange' : 'text-smat-red'
-              }`}>
-                {item.status === 'ok' ? '● Synced' : item.status === 'warn' ? '⚠ Processing' : '✗ Error'}
-              </p>
-              <p className="font-mono text-[10px] text-smat-text3 min-w-[100px] text-right">{item.ts}</p>
+              <div className="flex-1 min-w-0">
+                <p className="text-[12px] md:text-[13px] font-semibold text-smat-text">{item.name}</p>
+                <p className="font-mono text-[10px] text-smat-text2 md:hidden">{item.count}</p>
+              </div>
+              <p className="font-mono text-[11px] text-smat-text2 hidden md:block min-w-[140px]">{item.count}</p>
+              <div className="text-right flex-shrink-0">
+                <p className={`text-[11px] font-bold ${
+                  item.status === 'ok'   ? 'text-smat-green' :
+                  item.status === 'warn' ? 'text-smat-orange' : 'text-smat-red'
+                }`}>
+                  {item.status === 'ok' ? '● Synced' : item.status === 'warn' ? '⚠ Processing' : '✗ Error'}
+                </p>
+                <p className="font-mono text-[10px] text-smat-text3">{item.ts}</p>
+              </div>
             </div>
           ))}
         </CardBody>

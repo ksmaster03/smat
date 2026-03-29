@@ -29,7 +29,7 @@ export function WoInbox() {
       <p className="text-[13px] text-smat-text2 mb-5">รายการใบงานทั้งหมดที่ sync จาก Salesforce</p>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3.5 mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-5">
         <StatCard label="ทั้งหมด"         value={total}  color="blue"   />
         <StatCard label="กำลังซ่อม"        value={items.filter(i => i.status === 'In Service').length} color="teal" />
         <StatCard label="รออนุมัติ QT"     value={items.filter(i => i.qt_status === 'pending').length} color="orange" />
@@ -40,12 +40,12 @@ export function WoInbox() {
         <CardHeader
           title="รายการใบงาน"
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <input
                 value={search}
                 onChange={e => { setSearch(e.target.value); setPage(1); }}
                 placeholder="ค้นหา WO / ทะเบียน / ชื่อ..."
-                className="border border-smat-border2 rounded-[7px] px-3 py-1.5 text-[12px] w-56 outline-none focus:border-smat-blue"
+                className="border border-smat-border2 rounded-[7px] px-3 py-1.5 text-[12px] w-full sm:w-52 outline-none focus:border-smat-blue"
               />
               <select
                 value={status}
@@ -63,45 +63,80 @@ export function WoInbox() {
           ) : items.length === 0 ? (
             <div className="p-8 text-center text-smat-text3 text-[13px]">ไม่พบรายการ</div>
           ) : (
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="bg-smat-bg border-b border-smat-border">
-                  {['WO Number','ทะเบียน / รถ','ประเภท','ศูนย์บริการ','QT','สถานะ','วันที่'].map(h => (
-                    <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold text-smat-text3 uppercase tracking-wider">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full border-collapse min-w-[700px]">
+                  <thead>
+                    <tr className="bg-smat-bg border-b border-smat-border">
+                      {['WO Number','ทะเบียน / รถ','ประเภท','ศูนย์บริการ','QT','สถานะ','วันที่'].map(h => (
+                        <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold text-smat-text3 uppercase tracking-wider">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map(wo => (
+                      <tr
+                        key={wo.id}
+                        onClick={() => navigate(`/cs/wo/${wo.id}`)}
+                        className={`border-b border-smat-border last:border-0 hover:bg-smat-bg cursor-pointer ${wo.emergency_flag ? 'bg-red-50' : ''}`}
+                      >
+                        <td className="px-4 py-3">
+                          <span className="font-mono text-[12px] text-smat-blue font-semibold">{wo.wo_number}</span>
+                          {wo.emergency_flag && <span className="ml-1.5 text-[9px] font-bold bg-smat-red text-white px-1.5 py-0.5 rounded">🚨</span>}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-[12px]">{wo.plate}</p>
+                          <p className="text-[11px] text-smat-text3">{wo.vehicle_brand} {wo.vehicle_model}</p>
+                        </td>
+                        <td className="px-4 py-3 text-[12px] text-smat-text2">{wo.service_type}</td>
+                        <td className="px-4 py-3">
+                          <p className="text-[12px]">{wo.center_name ?? '—'}</p>
+                          <p className="text-[11px] text-smat-text3">{wo.center_brand ?? ''}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          {wo.qt_status ? <QtStatusBadge status={wo.qt_status} /> : <span className="text-[11px] text-smat-text3">—</span>}
+                        </td>
+                        <td className="px-4 py-3"><WoStatusBadge status={wo.status} /></td>
+                        <td className="px-4 py-3 font-mono text-[10px] text-smat-text3">
+                          {new Date(wo.created_at).toLocaleDateString('th-TH')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile card list */}
+              <div className="md:hidden divide-y divide-smat-border">
                 {items.map(wo => (
-                  <tr
+                  <button
                     key={wo.id}
                     onClick={() => navigate(`/cs/wo/${wo.id}`)}
-                    className={`border-b border-smat-border last:border-0 hover:bg-smat-bg cursor-pointer ${wo.emergency_flag ? 'bg-red-50' : ''}`}
+                    className={`w-full text-left px-4 py-3 hover:bg-smat-bg transition-all ${wo.emergency_flag ? 'bg-red-50' : ''}`}
                   >
-                    <td className="px-4 py-3">
-                      <span className="font-mono text-[12px] text-smat-blue font-semibold">{wo.wo_number}</span>
-                      {wo.emergency_flag && <span className="ml-1.5 text-[9px] font-bold bg-smat-red text-white px-1.5 py-0.5 rounded">🚨</span>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-[12px]">{wo.plate}</p>
-                      <p className="text-[11px] text-smat-text3">{wo.vehicle_brand} {wo.vehicle_model}</p>
-                    </td>
-                    <td className="px-4 py-3 text-[12px] text-smat-text2">{wo.service_type}</td>
-                    <td className="px-4 py-3">
-                      <p className="text-[12px]">{wo.center_name ?? '—'}</p>
-                      <p className="text-[11px] text-smat-text3">{wo.center_brand ?? ''}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      {wo.qt_status ? <QtStatusBadge status={wo.qt_status} /> : <span className="text-[11px] text-smat-text3">—</span>}
-                    </td>
-                    <td className="px-4 py-3"><WoStatusBadge status={wo.status} /></td>
-                    <td className="px-4 py-3 font-mono text-[10px] text-smat-text3">
-                      {new Date(wo.created_at).toLocaleDateString('th-TH')}
-                    </td>
-                  </tr>
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono text-[12px] text-smat-blue font-semibold truncate">{wo.wo_number}</span>
+                        {wo.emergency_flag && <span className="text-[9px] font-bold bg-smat-red text-white px-1.5 py-0.5 rounded flex-shrink-0">🚨</span>}
+                      </div>
+                      <WoStatusBadge status={wo.status} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-[13px] text-smat-text">{wo.plate}</p>
+                        <p className="text-[11px] text-smat-text3">{wo.vehicle_brand} {wo.vehicle_model}</p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        {wo.qt_status ? <QtStatusBadge status={wo.qt_status} /> : null}
+                        <p className="text-[10px] text-smat-text3 mt-1">{wo.center_name ?? '—'}</p>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-smat-text3 mt-1">{wo.service_type} · {new Date(wo.created_at).toLocaleDateString('th-TH')}</p>
+                  </button>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
 
           {/* Pagination */}

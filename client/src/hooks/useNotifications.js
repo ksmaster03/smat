@@ -14,8 +14,11 @@ export function useNotifications() {
         queryFn: () => api.get('/notifications').then((r) => r.data.data),
         enabled: !!user,
         staleTime: 30000,
-        onSuccess: (data) => setNotifications(data.items, data.unreadCount),
     });
+    useEffect(() => {
+        if (query.data)
+            setNotifications(query.data.items, query.data.unreadCount);
+    }, [query.data, setNotifications]);
     // Subscribe to real-time notifications via Socket.io
     useEffect(() => {
         if (!user)

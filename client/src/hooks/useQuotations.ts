@@ -65,6 +65,55 @@ export function useSubmitQuotation() {
   });
 }
 
+export interface RejectStat {
+  center_id: string;
+  center_name: string;
+  total_reviewed: number;
+  rejected: number;
+  reject_rate: number;
+  top_reason: string | null;
+}
+
+export interface InspectorHistoryItem {
+  id: string;
+  status: 'approved' | 'partially_approved' | 'rejected' | 'resubmit';
+  grand_total: number;
+  ai_confidence: number | null;
+  reviewed_at: string | null;
+  rejection_reason: string | null;
+  rejection_note: string | null;
+  wo_number: string;
+  service_type: string;
+  emergency_flag: boolean;
+  plate: string;
+  vehicle_brand: string;
+  vehicle_model: string;
+  customer_name: string;
+  center_name: string | null;
+  submitted_by_name: string;
+  reviewed_by_name: string | null;
+}
+
+export function useInspectorHistory(params: {
+  search?: string; from?: string; to?: string; status?: string; page?: number;
+}) {
+  return useQuery({
+    queryKey: ['quotations', 'history', params],
+    queryFn: () => api.get('/quotations/history', { params }).then(r => r.data.data as {
+      items: InspectorHistoryItem[]; total: number; page: number; limit: number;
+    }),
+    staleTime: 30_000,
+  });
+}
+
+export function useRejectStats() {
+  return useQuery({
+    queryKey: ['quotations', 'reject-stats'],
+    queryFn: () => api.get('/quotations/reject-stats').then(r => r.data.data as RejectStat[]),
+    staleTime: 60_000,
+  });
+}
+
 export function useReviewQuotation() {
   const qc = useQueryClient();
   return useMutation({

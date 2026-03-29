@@ -4,6 +4,8 @@ import { useLogout } from '../../hooks/useAuth.js';
 import { useMarkNotificationRead, useMarkAllRead } from '../../hooks/useNotifications.js';
 import { useNotificationStore } from '../../stores/notifications.js';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useUiStore } from '../../stores/ui.js';
+import { MfaModal } from '../shared/MfaModal.js';
 
 const systems = [
   { key: 'cs',        label: 'Customer Service', dot: 'bg-smat-blue',   active: 'bg-smat-blue-lt text-smat-blue border-smat-blue',   roles: ['cs_officer','admin'] },
@@ -25,12 +27,15 @@ const EVENT_ICONS: Record<string, string> = {
 };
 
 export function Topbar() {
-  const user = useAuthStore((s) => s.user);
-  const logout = useLogout();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [open, setOpen] = useState(false);
-  const bellRef = useRef<HTMLDivElement>(null);
+  const user          = useAuthStore((s) => s.user);
+  const logout        = useLogout();
+  const navigate      = useNavigate();
+  const location      = useLocation();
+  const [open, setOpen]       = useState(false);
+  const [showMfa, setShowMfa] = useState(false);
+  const bellRef               = useRef<HTMLDivElement>(null);
+
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
 
   const notifications = useNotificationStore((s) => s.notifications);
   const unreadCount   = useNotificationStore((s) => s.unreadCount);
@@ -39,7 +44,7 @@ export function Topbar() {
 
   const currentSystem = systems.find((s) => location.pathname.startsWith(`/${s.key}`));
 
-  // Close dropdown on outside click
+  // Close notification dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (bellRef.current && !bellRef.current.contains(e.target as Node)) setOpen(false);
@@ -55,35 +60,53 @@ export function Topbar() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-smat-border h-[54px] flex items-center px-7 gap-1.5 shadow-[0_1px_0_#e8eaf0,0_2px_8px_rgba(0,0,0,0.04)]">
+    <>
+    {showMfa && <MfaModal onClose={() => setShowMfa(false)} />}
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-smat-border h-[54px] flex items-center px-3 md:px-7 gap-1.5 shadow-[0_1px_0_#e8eaf0,0_2px_8px_rgba(0,0,0,0.04)]">
+
+      {/* Hamburger — mobile only */}
+      <button
+        className="md:hidden w-9 h-9 flex items-center justify-center rounded-[7px] hover:bg-smat-bg transition-all flex-shrink-0"
+        onClick={toggleSidebar}
+        aria-label="Toggle menu"
+      >
+        <svg width="18" height="14" viewBox="0 0 18 14" fill="none">
+          <rect y="0"  width="18" height="2" rx="1" fill="#5a6080"/>
+          <rect y="6"  width="18" height="2" rx="1" fill="#5a6080"/>
+          <rect y="12" width="18" height="2" rx="1" fill="#5a6080"/>
+        </svg>
+      </button>
+
       {/* Brand */}
-      <div className="flex items-center gap-2.5 mr-6">
+      <div className="flex items-center gap-2 md:gap-2.5 md:mr-6 flex-shrink-0">
         <div className="w-8 h-8 rounded-lg overflow-hidden bg-white border border-smat-border flex items-center justify-center">
           <img src="/logo.webp" alt="SMAT" className="w-full h-full object-contain" />
         </div>
-        <div>
+        <div className="hidden xs:block">
           <p className="font-display text-[14px] font-bold text-smat-text leading-none">SMAT</p>
           <p className="text-[10px] text-smat-text3">Mobile Workflow Platform</p>
         </div>
       </div>
 
-      {/* System switcher */}
-      {systems
-        .filter((s) => user && s.roles.includes(user.role))
-        .map((s) => {
-          const isActive = currentSystem?.key === s.key;
-          return (
-            <button key={s.key} onClick={() => navigate(`/${s.key}`)}
-              className={`flex items-center gap-1.5 px-4 py-1.5 rounded-[7px] text-[12px] font-semibold border transition-all ${
-                isActive ? s.active : 'border-smat-border text-smat-text2 hover:bg-smat-bg hover:text-smat-text'
-              }`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-              {s.label}
-            </button>
-          );
-        })}
+      {/* System switcher — desktop only */}
+      <div className="hidden md:flex items-center gap-1.5">
+        {systems
+          .filter((s) => user && s.roles.includes(user.role))
+          .map((s) => {
+            const isActive = currentSystem?.key === s.key;
+            return (
+              <button key={s.key} onClick={() => navigate(`/${s.key}`)}
+                className={`flex items-center gap-1.5 px-4 py-1.5 rounded-[7px] text-[12px] font-semibold border transition-all ${
+                  isActive ? s.active : 'border-smat-border text-smat-text2 hover:bg-smat-bg hover:text-smat-text'
+                }`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                {s.label}
+              </button>
+            );
+          })}
+      </div>
 
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-2 md:gap-3">
         {/* Notification Bell */}
         <div ref={bellRef} className="relative">
           <button onClick={() => setOpen((v) => !v)}
@@ -97,7 +120,7 @@ export function Topbar() {
           </button>
 
           {open && (
-            <div className="absolute right-0 top-10 w-80 bg-white border border-smat-border rounded-[12px] shadow-smat-md z-50 overflow-hidden">
+            <div className="absolute right-0 top-10 w-[calc(100vw-24px)] md:w-80 bg-white border border-smat-border rounded-[12px] shadow-smat-md z-50 overflow-hidden">
               <div className="flex items-center justify-between px-4 py-3 border-b border-smat-border">
                 <p className="text-[13px] font-bold text-smat-text">การแจ้งเตือน</p>
                 {unreadCount > 0 && (
@@ -108,7 +131,7 @@ export function Topbar() {
                 )}
               </div>
 
-              <div className="max-h-80 overflow-y-auto">
+              <div className="max-h-[60vh] md:max-h-80 overflow-y-auto">
                 {notifications.length === 0 ? (
                   <div className="p-6 text-center text-[12px] text-smat-text3">ไม่มีการแจ้งเตือน</div>
                 ) : (
@@ -136,18 +159,31 @@ export function Topbar() {
           )}
         </div>
 
-        {/* User info */}
+        {/* User info — desktop only */}
         {user && (
-          <div className="text-right">
+          <div className="hidden md:block text-right">
             <p className="text-[12px] font-semibold text-smat-text leading-none">{user.fullName}</p>
             <p className="text-[10px] text-smat-text3">{user.role}</p>
           </div>
         )}
+
+        {/* MFA button */}
+        <button
+          onClick={() => setShowMfa(true)}
+          title="ตั้งค่า MFA"
+          className="w-8 h-8 flex items-center justify-center rounded-[7px] border border-smat-border hover:bg-smat-bg transition-all text-[15px] flex-shrink-0"
+        >
+          🔐
+        </button>
+
+        {/* Logout */}
         <button onClick={() => logout.mutate()}
-          className="text-[11px] font-bold text-smat-text2 hover:text-smat-red border border-smat-border px-3 py-1.5 rounded-[7px] hover:border-red-200 transition-all">
-          ออกจากระบบ
+          className="text-[11px] font-bold text-smat-text2 hover:text-smat-red border border-smat-border px-2 md:px-3 py-1.5 rounded-[7px] hover:border-red-200 transition-all flex-shrink-0">
+          <span className="hidden md:inline">ออกจากระบบ</span>
+          <span className="md:hidden">ออก</span>
         </button>
       </div>
     </header>
+    </>
   );
 }

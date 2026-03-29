@@ -19,7 +19,7 @@ export function QtReview() {
     const [reason, setReason] = useState('');
     const [note, setNote] = useState('');
     const [selected, setSelected] = useState(new Set());
-    const { data: qt, isLoading } = useQuery({
+    const { data: _qt, isLoading } = useQuery({
         queryKey: ['quotation-detail', id],
         queryFn: () => api.get(`/quotations?workOrderId=`).then(r => {
             // We'll load from the queue endpoint detail — for now show from queue
@@ -53,7 +53,7 @@ export function QtReview() {
     };
     if (isLoading || !qtItem)
         return _jsx("div", { className: "p-8 text-center text-smat-text3", children: "\u0E01\u0E33\u0E25\u0E31\u0E07\u0E42\u0E2B\u0E25\u0E14..." });
-    return (_jsxs(_Fragment, { children: [_jsx("button", { onClick: () => navigate(-1), className: "flex items-center gap-1 text-[12px] text-smat-orange font-semibold mb-4 hover:underline", children: "\u2190 \u0E01\u0E25\u0E31\u0E1A" }), _jsx("h1", { className: "font-display text-xl font-bold text-smat-text mb-1", children: "\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A QT" }), _jsxs("p", { className: "text-[13px] text-smat-text2 mb-5", children: [qtItem.wo_number, " \u00B7 ", qtItem.plate, " \u00B7 ", qtItem.center_name] }), _jsxs("div", { className: "grid grid-cols-2 gap-5", children: [_jsxs("div", { className: "space-y-4", children: [_jsxs(Card, { children: [_jsx(CardHeader, { title: "\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E43\u0E1A\u0E40\u0E2A\u0E19\u0E2D\u0E23\u0E32\u0E04\u0E32" }), _jsxs(CardBody, { children: [_jsx("div", { className: "grid grid-cols-2 gap-3 mb-4", children: [
+    return (_jsxs(_Fragment, { children: [_jsx("button", { onClick: () => navigate(-1), className: "flex items-center gap-1 text-[12px] text-smat-orange font-semibold mb-4 hover:underline", children: "\u2190 \u0E01\u0E25\u0E31\u0E1A" }), _jsx("h1", { className: "font-display text-xl font-bold text-smat-text mb-1", children: "\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A QT" }), _jsxs("p", { className: "text-[13px] text-smat-text2 mb-5", children: [qtItem.wo_number, " \u00B7 ", qtItem.plate, " \u00B7 ", qtItem.center_name] }), _jsxs("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-5", children: [_jsxs("div", { className: "space-y-4", children: [_jsxs(Card, { children: [_jsx(CardHeader, { title: "\u0E02\u0E49\u0E2D\u0E21\u0E39\u0E25\u0E43\u0E1A\u0E40\u0E2A\u0E19\u0E2D\u0E23\u0E32\u0E04\u0E32" }), _jsxs(CardBody, { children: [_jsx("div", { className: "grid grid-cols-2 gap-3 mb-4", children: [
                                                     ['WO Number', qtItem.wo_number],
                                                     ['ทะเบียน', qtItem.plate],
                                                     ['ศูนย์', qtItem.center_name ?? '—'],
