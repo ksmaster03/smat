@@ -63,4 +63,17 @@ router.patch('/:id/resolve', async (req: AuthRequest, res: Response) => {
   return sendSuccess(res, { resolved: true });
 });
 
+// PATCH /api/waiting-parts/:id/inspector-confirm  (inspector + admin)
+router.patch('/:id/inspector-confirm', async (req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query(
+    `UPDATE waiting_parts
+     SET inspector_confirmed_at = NOW(), inspector_id = $1
+     WHERE id = $2 AND resolved_at IS NULL
+     RETURNING id`,
+    [req.user!.id, req.params.id]
+  );
+  if (!rows[0]) return sendError(res, 'Record not found or already resolved', 404);
+  return sendSuccess(res, { confirmed: true });
+});
+
 export default router;

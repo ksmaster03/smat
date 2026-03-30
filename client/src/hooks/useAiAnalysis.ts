@@ -14,6 +14,7 @@ export interface AiAnalysisResult {
   confidence: number;
   rawText: string;
   warnings: string[];
+  fileUrl?: string;
 }
 
 export const useAnalyzeQuotation = () =>

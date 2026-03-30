@@ -18,11 +18,11 @@ export function RejectAnalytics() {
     staleTime: 60_000,
   });
 
-  const totalReviewed = stats.reduce((s, r) => s + r.total_reviewed, 0);
-  const totalRejected = stats.reduce((s, r) => s + r.rejected, 0);
+  const totalReviewed = stats.reduce((s, r) => s + Number(r.total_reviewed), 0);
+  const totalRejected = stats.reduce((s, r) => s + Number(r.rejected), 0);
   const overallRate   = totalReviewed > 0 ? ((totalRejected / totalReviewed) * 100).toFixed(1) : '0';
-  const maxRejected   = Math.max(...stats.map(r => r.rejected), 1);
-  const maxReasons    = Math.max(...reasons.map(r => r.count), 1);
+  const maxRejected   = Math.max(...stats.map(r => Number(r.rejected)), 1);
+  const maxReasons    = Math.max(...reasons.map(r => Number(r.count)), 1);
 
   return (
     <>
@@ -56,23 +56,26 @@ export function RejectAnalytics() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[...stats].sort((a, b) => b.reject_rate - a.reject_rate).map((row: RejectStat) => {
-                    const barW = maxRejected > 0 ? Math.round((row.rejected / maxRejected) * 100) : 0;
-                    const rateColor = row.reject_rate >= 30 ? 'text-smat-red' : row.reject_rate >= 15 ? 'text-smat-orange' : 'text-smat-green';
+                  {[...stats].sort((a, b) => Number(b.reject_rate) - Number(a.reject_rate)).map((row: RejectStat) => {
+                    const rejected = Number(row.rejected);
+                    const reviewed = Number(row.total_reviewed);
+                    const rate     = Number(row.reject_rate);
+                    const barW = maxRejected > 0 ? Math.round((rejected / maxRejected) * 100) : 0;
+                    const rateColor = rate >= 30 ? 'text-smat-red' : rate >= 15 ? 'text-smat-orange' : 'text-smat-green';
                     return (
                       <tr key={row.center_id} className="border-b border-smat-border last:border-0 hover:bg-smat-bg">
                         <td className="px-4 py-3 text-[12px] font-semibold max-w-[120px] truncate">{row.center_name}</td>
-                        <td className="px-4 py-3 font-mono text-[12px] text-smat-text2">{row.total_reviewed}</td>
+                        <td className="px-4 py-3 font-mono text-[12px] text-smat-text2">{reviewed}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[12px] font-bold text-smat-red w-6">{row.rejected}</span>
+                            <span className="font-mono text-[12px] font-bold text-smat-red w-6">{rejected}</span>
                             <div className="flex-1 bg-smat-bg rounded-full h-1.5 min-w-[40px]">
                               <div className="h-1.5 rounded-full bg-smat-red" style={{ width: `${barW}%` }} />
                             </div>
                           </div>
                         </td>
                         <td className={`px-4 py-3 font-mono text-[12px] font-bold ${rateColor}`}>
-                          {row.reject_rate.toFixed(1)}%
+                          {rate.toFixed(1)}%
                         </td>
                         <td className="px-4 py-3 text-[11px] text-smat-text2 max-w-[100px] truncate">
                           {row.top_reason ?? '—'}
@@ -95,17 +98,17 @@ export function RejectAnalytics() {
               <div className="py-8 text-center text-smat-text3 text-[13px]">กำลังโหลด...</div>
             ) : (
               <div className="space-y-3">
-                {[...reasons].sort((a, b) => b.count - a.count).map((r: RejectReasonStat) => {
-                  const pct = maxReasons > 0 ? Math.round((r.count / maxReasons) * 100) : 0;
-                  const sharePct = reasons.reduce((s, x) => s + x.count, 0) > 0
-                    ? ((r.count / reasons.reduce((s, x) => s + x.count, 0)) * 100).toFixed(0)
-                    : '0';
+                {[...reasons].sort((a, b) => Number(b.count) - Number(a.count)).map((r: RejectReasonStat) => {
+                  const cnt = Number(r.count);
+                  const total = reasons.reduce((s, x) => s + Number(x.count), 0);
+                  const pct = maxReasons > 0 ? Math.round((cnt / maxReasons) * 100) : 0;
+                  const sharePct = total > 0 ? ((cnt / total) * 100).toFixed(0) : '0';
                   return (
                     <div key={r.reason}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-[12px] font-semibold text-smat-text truncate max-w-[200px]">{r.reason}</span>
                         <span className="font-mono text-[12px] font-bold text-smat-orange ml-2 flex-shrink-0">
-                          {r.count} ({sharePct}%)
+                          {cnt} ({sharePct}%)
                         </span>
                       </div>
                       <div className="w-full bg-smat-bg rounded-full h-2">

@@ -31,6 +31,9 @@ import pdfRouter           from './routes/pdf.js';
 import aiAnalysisRouter    from './routes/aiAnalysis.js';
 import badgesRouter        from './routes/badges.js';
 import mfaRouter           from './routes/mfa.js';
+import systemConfigRouter  from './routes/systemConfig.js';
+import loginLogsRouter     from './routes/loginLogs.js';
+import publicRegistrationRouter from './routes/publicRegistration.js';
 import { sendError } from './lib/response.js';
 
 const logger = pino({ level: env.NODE_ENV === 'production' ? 'info' : 'debug' });
@@ -74,6 +77,9 @@ app.use('/api/pdf',             pdfRouter);
 app.use('/api/ai',             aiAnalysisRouter);
 app.use('/api/badges',         badgesRouter);
 app.use('/api/mfa',            mfaRouter);
+app.use('/api/system-config',  systemConfigRouter);
+app.use('/api/login-logs',     loginLogsRouter);
+app.use('/api/public',         publicRegistrationRouter);
 
 app.get('/api/health', async (_req, res) => {
   const mem = process.memoryUsage();
@@ -100,6 +106,16 @@ app.get('/api/health', async (_req, res) => {
       ts: new Date().toISOString(),
     });
   }
+});
+
+// Serve React client (production build)
+import path from 'path';
+import { fileURLToPath } from 'url';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const clientDist = path.resolve(__dirname, '../../client/dist');
+app.use(express.static(clientDist));
+app.get(/.*/, (_req, res) => {
+  res.sendFile(path.join(clientDist, 'index.html'));
 });
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

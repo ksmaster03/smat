@@ -20,15 +20,23 @@ interface RetroQt {
 export function RetroactiveApproval() {
   const review = useReviewQuotation();
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId,  setSelectedId]  = useState<string | null>(null);
   const [retroReason, setRetroReason] = useState('');
-  const [note, setNote] = useState('');
+  const [note,        setNote]        = useState('');
+  const [search,      setSearch]      = useState('');
 
   const { data: list = [], isLoading } = useQuery<RetroQt[]>({
     queryKey: ['quotations', 'retroactive'],
     queryFn: () => api.get('/quotations', { params: { status: 'rejected', limit: 100 } }).then(r => r.data.data),
     staleTime: 15_000,
   });
+
+  const filtered = search
+    ? list.filter(q =>
+        [q.wo_number, q.plate, q.center_name ?? '']
+          .some(v => v.toLowerCase().includes(search.toLowerCase()))
+      )
+    : list;
 
   const selectedQt = list.find(q => q.id === selectedId) ?? null;
 
@@ -53,20 +61,30 @@ export function RetroactiveApproval() {
   return (
     <>
       <h1 className="font-display text-xl font-bold text-smat-text mb-1">อนุมัติย้อนหลัง</h1>
-      <p className="text-[13px] text-smat-text2 mb-5">อนุมัติใบเสนอราคาที่เคยถูกปฏิเสธ พร้อมระบุเหตุผลประกอบ</p>
+      <p className="text-[13px] text-smat-text2 mb-4">อนุมัติใบเสนอราคาที่เคยถูกปฏิเสธ พร้อมระบุเหตุผลประกอบ</p>
+
+      <div className="relative mb-5">
+        <input value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="🔍  ค้นหา WO, ทะเบียน, ศูนย์บริการ..."
+          className="w-full border border-smat-border2 rounded-[8px] px-4 py-2.5 text-[13px] outline-none focus:border-smat-orange" />
+        {search && (
+          <button onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-smat-text3 hover:text-smat-red">✕</button>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Left: Rejected QT list */}
         <Card>
-          <CardHeader title={`รายการที่ถูกปฏิเสธ (${list.length})`} />
+          <CardHeader title={`รายการที่ถูกปฏิเสธ (${filtered.length})`} />
           <CardBody className="p-0">
             {isLoading ? (
               <div className="p-8 text-center text-smat-text3">กำลังโหลด...</div>
-            ) : list.length === 0 ? (
-              <div className="p-8 text-center text-smat-text3">ไม่มีรายการที่ถูกปฏิเสธ</div>
+            ) : filtered.length === 0 ? (
+              <div className="p-8 text-center text-smat-text3">{search ? `ไม่พบ "${search}"` : 'ไม่มีรายการที่ถูกปฏิเสธ'}</div>
             ) : (
               <div className="divide-y divide-smat-border">
-                {list.map(qt => (
+                {filtered.map(qt => (
                   <button
                     key={qt.id}
                     onClick={() => { setSelectedId(qt.id); setRetroReason(''); setNote(''); }}

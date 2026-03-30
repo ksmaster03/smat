@@ -9,9 +9,12 @@ const router = Router();
 router.use(requireAuth);
 
 // GET /api/job-types
-router.get('/', async (_req: AuthRequest, res: Response) => {
+router.get('/', async (req: AuthRequest, res: Response) => {
+  const all = req.query.all === '1';
   const { rows } = await pool.query(
-    `SELECT * FROM master_job_types WHERE is_active = TRUE ORDER BY category, code`
+    all
+      ? `SELECT * FROM master_job_types ORDER BY category, code`
+      : `SELECT * FROM master_job_types WHERE is_active = TRUE ORDER BY category, code`
   );
   return sendSuccess(res, rows);
 });
@@ -46,6 +49,9 @@ router.post('/', requireRole('admin'), validate(createSchema), async (req: AuthR
 router.patch('/:id', requireRole('admin'), async (req: AuthRequest, res: Response) => {
   const schema = z.object({
     nameTh:     z.string().optional(),
+    nameEn:     z.string().optional(),
+    category:   z.enum(['General','Emergency','Periodic','Claim']).optional(),
+    symptoms:   z.string().optional(),
     avgAmount:  z.number().nonnegative().optional(),
     requiresQt: z.enum(['always','above_5000','never']).optional(),
     isActive:   z.boolean().optional(),
@@ -58,6 +64,9 @@ router.patch('/:id', requireRole('admin'), async (req: AuthRequest, res: Respons
   const params: unknown[] = [];
   let idx = 1;
   if (d.nameTh    !== undefined) { sets.push(`name_th     = $${idx++}`); params.push(d.nameTh); }
+  if (d.nameEn    !== undefined) { sets.push(`name_en     = $${idx++}`); params.push(d.nameEn || null); }
+  if (d.category  !== undefined) { sets.push(`category    = $${idx++}`); params.push(d.category); }
+  if (d.symptoms  !== undefined) { sets.push(`symptoms    = $${idx++}`); params.push(d.symptoms || null); }
   if (d.avgAmount !== undefined) { sets.push(`avg_amount  = $${idx++}`); params.push(d.avgAmount); }
   if (d.requiresQt !== undefined){ sets.push(`requires_qt = $${idx++}`); params.push(d.requiresQt); }
   if (d.isActive  !== undefined) { sets.push(`is_active   = $${idx++}`); params.push(d.isActive); }

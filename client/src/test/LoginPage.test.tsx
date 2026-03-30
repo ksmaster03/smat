@@ -14,6 +14,13 @@ const mockUseLogin = vi.fn(() => ({
 
 vi.mock('../hooks/useAuth.js', () => ({
   useLogin: () => mockUseLogin(),
+  useGoogleLogin: () => vi.fn(),
+  useLogout: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+vi.mock('@react-oauth/google', () => ({
+  GoogleOAuthProvider: ({ children }: { children: React.ReactNode }) => children,
+  useGoogleLogin: () => vi.fn(),
 }));
 
 function renderLoginPage() {
@@ -45,7 +52,7 @@ describe('LoginPage', () => {
     expect(screen.getByText('SMAT Portal')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('email@smat.co.th')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /เข้าสู่ระบบ/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i })).toBeInTheDocument();
   });
 
   it('renders role selector buttons', () => {
@@ -69,7 +76,7 @@ describe('LoginPage', () => {
     renderLoginPage();
 
     const emailInput = screen.getByPlaceholderText('email@smat.co.th') as HTMLInputElement;
-    const submitButton = screen.getByRole('button', { name: /เข้าสู่ระบบ/i });
+    const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
 
     // Use the native input value setter to bypass react's synthetic event system
     const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -91,7 +98,7 @@ describe('LoginPage', () => {
 
     const emailInput = screen.getByPlaceholderText('email@smat.co.th');
     const passwordInput = screen.getByPlaceholderText('••••••••');
-    const submitButton = screen.getByRole('button', { name: /เข้าสู่ระบบ/i });
+    const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
 
     // Set valid email but clear password
     fireEvent.change(emailInput, { target: { value: 'admin@smat.co.th' } });
@@ -131,7 +138,7 @@ describe('LoginPage', () => {
   it('calls login.mutate when form is submitted with valid data', async () => {
     renderLoginPage();
 
-    const submitButton = screen.getByRole('button', { name: /เข้าสู่ระบบ/i });
+    const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
     fireEvent.click(submitButton);
 
     await waitFor(() => {

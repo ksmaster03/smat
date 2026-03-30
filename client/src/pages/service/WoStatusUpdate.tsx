@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useWorkOrders, useUpdateWoStatus } from '../../hooks/useWorkOrders.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
 import { WoStatusBadge } from '../../components/ui/WoStatusBadge.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
 
 const NEXT_STATUSES: Record<string, string[]> = {
   'Scheduled':    ['In Service'],
@@ -12,18 +13,33 @@ const NEXT_STATUSES: Record<string, string[]> = {
   'Pending Payment':  ['Closed'],
 };
 
+const FILTER_CHIPS = [
+  { label: 'ทั้งหมด',   value: '' },
+  { label: '🚨 Emergency',   value: '__emergency__' },
+  { label: 'Scheduled',      value: 'Scheduled' },
+  { label: 'In Service',     value: 'In Service' },
+  { label: 'รออะไหล่',      value: 'Waiting Parts' },
+  { label: 'Service Finished', value: 'Service Finished' },
+];
+
 export function WoStatusUpdate() {
   const navigate = useNavigate();
-  const { data, isLoading } = useWorkOrders({ limit: 50 });
+  const [search, setSearch] = useState('');
+  const [chip, setChip] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const { data, isLoading } = useWorkOrders({ limit: 100, search: debouncedSearch || undefined });
   const updateStatus = useUpdateWoStatus();
 
   const [editing, setEditing] = useState<string | null>(null);
   const [nextStatus, setNextStatus] = useState('');
   const [note, setNote] = useState('');
 
-  const items = (data?.items ?? []).filter(
-    wo => !['Closed'].includes(wo.status)
-  );
+  const allItems = (data?.items ?? []).filter(wo => wo.status !== 'Closed');
+  const items = chip === '__emergency__'
+    ? allItems.filter(wo => wo.emergency_flag)
+    : chip
+      ? allItems.filter(wo => wo.status === chip)
+      : allItems;
 
   const openEdit = (woId: string, currentStatus: string) => {
     const opts = NEXT_STATUSES[currentStatus] ?? [];
@@ -89,7 +105,37 @@ export function WoStatusUpdate() {
   return (
     <>
       <h1 className="font-display text-xl font-bold text-smat-text mb-1">อัปเดตสถานะ WO</h1>
-      <p className="text-[13px] text-smat-text2 mb-5">อัปเดตสถานะการซ่อมรถของแต่ละใบงาน</p>
+      <p className="text-[13px] text-smat-text2 mb-4">อัปเดตสถานะการซ่อมรถของแต่ละใบงาน</p>
+
+      <div className="relative mb-3">
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="🔍  ค้นหา WO, ทะเบียน, ลูกค้า..."
+          className="w-full border border-smat-border2 rounded-[8px] px-4 py-2.5 text-[13px] outline-none focus:border-smat-green"
+        />
+        {search && (
+          <button onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-smat-text3 hover:text-smat-red">✕</button>
+        )}
+      </div>
+
+      {/* Filter chips */}
+      <div className="flex flex-wrap gap-2 mb-5">
+        {FILTER_CHIPS.map(c => (
+          <button key={c.value} onClick={() => setChip(c.value)}
+            className={`px-3 py-1 text-[11px] font-bold rounded-full border transition-all ${
+              chip === c.value
+                ? 'bg-smat-green text-white border-smat-green'
+                : 'bg-smat-bg text-smat-text2 border-smat-border2 hover:border-smat-green hover:text-smat-green'
+            }`}>
+            {c.label}
+          </button>
+        ))}
+        {items.length !== allItems.length && (
+          <span className="text-[11px] text-smat-text3 self-center ml-1">{items.length} จาก {allItems.length} รายการ</span>
+        )}
+      </div>
 
       <Card>
         <CardHeader title="ใบงานที่ดำเนินการอยู่" subtitle="เฉพาะงานที่ยังไม่ปิด" />
@@ -127,16 +173,32 @@ export function WoStatusUpdate() {
                             {isEdit ? (
                               <EditForm woId={wo.id} options={options} />
                             ) : (
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                                 {options.length > 0 && (
                                   <button onClick={() => openEdit(wo.id, wo.status)}
-                                    className="text-[11px] font-bold text-smat-blue hover:underline">
-                                    อัปเดตสถานะ →
+                                    className="px-2.5 py-1 text-[10px] font-bold bg-smat-blue text-white rounded-[6px] hover:bg-blue-700">
+                                    🔄 อัปเดต
                                   </button>
                                 )}
-                                <button onClick={() => navigate(`/service/submit-qt?woId=${wo.id}`)}
-                                  className="text-[11px] font-bold text-smat-green hover:underline">
-                                  ส่ง QT →
+                                {wo.status === 'Scheduled' ? (
+                                  <button onClick={() => navigate(`/service/submit-qt?woId=${wo.id}`)}
+                                    className="px-2.5 py-1 text-[10px] font-bold bg-smat-green text-white rounded-[6px] hover:bg-green-700">
+                                    📤 ส่ง QT
+                                  </button>
+                                ) : (
+                                  <button disabled
+                                    title={`ไม่สามารถส่ง QT ได้ เนื่องจากสถานะเป็น "${wo.status}"`}
+                                    className="px-2.5 py-1 text-[10px] font-bold bg-smat-border text-smat-text3 rounded-[6px] cursor-not-allowed opacity-60">
+                                    📤 ส่ง QT
+                                  </button>
+                                )}
+                                <button onClick={() => navigate(`/service/chat/${wo.id}`)}
+                                  className="px-2.5 py-1 text-[10px] font-bold bg-smat-bg text-smat-text2 border border-smat-border2 rounded-[6px] hover:bg-gray-100">
+                                  💬
+                                </button>
+                                <button onClick={() => navigate(`/service/wo/${wo.id}`)}
+                                  className="px-2.5 py-1 text-[10px] font-bold text-smat-blue border border-blue-200 rounded-[6px] hover:bg-blue-50">
+                                  ดูรายละเอียด
                                 </button>
                               </div>
                             )}
@@ -165,16 +227,32 @@ export function WoStatusUpdate() {
                       {isEdit ? (
                         <EditForm woId={wo.id} options={options} />
                       ) : (
-                        <div className="flex gap-3">
+                        <div className="flex flex-wrap gap-2">
                           {options.length > 0 && (
                             <button onClick={() => openEdit(wo.id, wo.status)}
-                              className="text-[12px] font-bold text-smat-blue hover:underline">
-                              อัปเดตสถานะ →
+                              className="px-2.5 py-1 text-[10px] font-bold bg-smat-blue text-white rounded-[6px] hover:bg-blue-700">
+                              🔄 อัปเดต
                             </button>
                           )}
-                          <button onClick={() => navigate(`/service/submit-qt?woId=${wo.id}`)}
-                            className="text-[12px] font-bold text-smat-green hover:underline">
-                            ส่ง QT →
+                          {wo.status === 'Scheduled' ? (
+                            <button onClick={() => navigate(`/service/submit-qt?woId=${wo.id}`)}
+                              className="px-2.5 py-1 text-[10px] font-bold bg-smat-green text-white rounded-[6px] hover:bg-green-700">
+                              📤 ส่ง QT
+                            </button>
+                          ) : (
+                            <button disabled
+                              title={`ไม่สามารถส่ง QT ได้ เนื่องจากสถานะเป็น "${wo.status}"`}
+                              className="px-2.5 py-1 text-[10px] font-bold bg-smat-border text-smat-text3 rounded-[6px] cursor-not-allowed opacity-60">
+                              📤 ส่ง QT
+                            </button>
+                          )}
+                          <button onClick={() => navigate(`/service/chat/${wo.id}`)}
+                            className="px-2.5 py-1 text-[10px] font-bold bg-smat-bg text-smat-text2 border border-smat-border2 rounded-[6px] hover:bg-gray-100">
+                            💬 Chat
+                          </button>
+                          <button onClick={() => navigate(`/service/wo/${wo.id}`)}
+                            className="px-2.5 py-1 text-[10px] font-bold text-smat-blue border border-blue-200 rounded-[6px] hover:bg-blue-50">
+                            ดูรายละเอียด
                           </button>
                         </div>
                       )}

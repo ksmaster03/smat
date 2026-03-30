@@ -1,20 +1,25 @@
 import { AppShell } from '../../components/layout/AppShell.js';
 import { Sidebar, type NavItem } from '../../components/layout/Sidebar.js';
 import { Outlet, useLocation } from 'react-router-dom';
-import { useInspectorQueue } from '../../hooks/useQuotations.js';
+import { useInspectorQueue, useSeedDemo } from '../../hooks/useQuotations.js';
+import { useState } from 'react';
 import { StatCard } from '../../components/ui/StatCard.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
 import { Badge } from '../../components/ui/Badge.js';
 import { useNavigate } from 'react-router-dom';
 import { useBadges } from '../../hooks/useBadges.js';
+import { useAuthStore } from '../../stores/auth.js';
+import { toast } from '../../stores/toast.js';
 
 export function InspectorDashboard() {
   const location = useLocation();
-  const isRoot = location.pathname === '/inspector' || location.pathname === '/inspector/' || location.pathname === '/inspector/queue';
+  const isRoot = location.pathname === '/inspector' || location.pathname === '/inspector/';
   const { data: badges } = useBadges();
 
   const navItems: NavItem[] = [
-    { id: 'i-queue',     icon: '📋', label: 'คิวรออนุมัติ',         path: '/inspector/queue',            badge: badges?.pending_review },
+    { id: 'i-queue',     icon: '📋', label: 'คิวรออนุมัติ',         path: '/inspector',                  badge: badges?.pending_review },
+    { id: 'i-inservice', icon: '🔧', label: 'กำลังซ่อม',            path: '/inspector/in-service' },
+    { id: 'i-waiting',   icon: '⏳', label: 'รออะไหล่',             path: '/inspector/parts-waiting' },
     { id: 'i-retro',     icon: '🔁', label: 'อนุมัติย้อนหลัง',      path: '/inspector/retroactive' },
     { id: 'i-analytics', icon: '📊', label: 'วิเคราะห์การปฏิเสธ',   path: '/inspector/reject-analytics' },
     { id: 'i-history',   icon: '🗂️', label: 'ประวัติการอนุมัติ',    path: '/inspector/history' },
@@ -41,14 +46,52 @@ export function InspectorDashboard() {
 function InspectorOverview() {
   const navigate = useNavigate();
   const { data: queue = [], isLoading } = useInspectorQueue();
+  const seed = useSeedDemo();
+  const user = useAuthStore(s => s.user);
+  const [search, setSearch] = useState('');
+
+  const filtered = search
+    ? queue.filter((q: { wo_number: string; plate: string; center_name: string | null; service_type: string }) =>
+        [q.wo_number, q.plate, q.center_name ?? '', q.service_type]
+          .some(v => v.toLowerCase().includes(search.toLowerCase()))
+      )
+    : queue;
+
   const emergency = queue.filter((q: { emergency_flag: boolean }) => q.emergency_flag);
   const normal = queue.filter((q: { emergency_flag: boolean; grand_total: number }) => !q.emergency_flag && Number(q.grand_total) > 5000);
   const autoApprove = queue.filter((q: { emergency_flag: boolean; grand_total: number }) => !q.emergency_flag && Number(q.grand_total) <= 5000);
 
   return (
     <>
-      <h1 className="font-display text-xl font-bold text-smat-text mb-1">Inspector — คิวอนุมัติ</h1>
-      <p className="text-[13px] text-smat-text2 mb-5">ใบเสนอราคาที่รอการตรวจสอบ</p>
+      <div className="flex items-start justify-between gap-3 mb-1">
+        <h1 className="font-display text-xl font-bold text-smat-text">Inspector — คิวอนุมัติ</h1>
+        {user?.role === 'admin' && (
+          <button
+            onClick={() => seed.mutate(undefined, {
+              onSuccess: (d) => toast.success(`สร้างข้อมูลตัวอย่างสำเร็จ ${d?.created ?? 3} รายการ`),
+              onError: () => toast.error('ไม่สามารถสร้างข้อมูลได้ กรุณาตรวจสอบ service center'),
+            })}
+            disabled={seed.isPending}
+            className="flex-shrink-0 px-3 py-1.5 text-[11px] font-bold border border-smat-border2 text-smat-text2 rounded-[6px] hover:bg-smat-bg disabled:opacity-40"
+          >
+            {seed.isPending ? 'กำลังสร้าง...' : '+ ข้อมูลทดสอบ'}
+          </button>
+        )}
+      </div>
+      <p className="text-[13px] text-smat-text2 mb-4">ใบเสนอราคาที่รอการตรวจสอบ</p>
+
+      <div className="relative mb-5">
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="🔍  ค้นหา WO, ทะเบียน, ศูนย์บริการ..."
+          className="w-full border border-smat-border2 rounded-[8px] px-4 py-2.5 text-[13px] outline-none focus:border-smat-orange"
+        />
+        {search && (
+          <button onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-smat-text3 hover:text-smat-red">✕</button>
+        )}
+      </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-5">
         <StatCard label="รออนุมัติทั้งหมด" value={queue.length}        color="orange" />
@@ -69,8 +112,8 @@ function InspectorOverview() {
         <CardBody className="p-0">
           {isLoading ? (
             <div className="p-8 text-center text-smat-text3 text-[13px]">กำลังโหลด...</div>
-          ) : queue.length === 0 ? (
-            <div className="p-8 text-center text-smat-text3 text-[13px]">ไม่มีรายการรออนุมัติ ✓</div>
+          ) : filtered.length === 0 ? (
+            <div className="p-8 text-center text-smat-text3 text-[13px]">{search ? `ไม่พบรายการที่ตรงกับ "${search}"` : 'ไม่มีรายการรออนุมัติ ✓'}</div>
           ) : (
             <>
             {/* Desktop table */}
@@ -84,15 +127,20 @@ function InspectorOverview() {
                 </tr>
               </thead>
               <tbody>
-                {queue.map((qt: {
+                {filtered.map((qt: {
                   id: string; wo_number: string; plate: string; service_type: string;
                   center_name: string; grand_total: number; ai_confidence: number | null;
-                  created_at: string; emergency_flag: boolean;
+                  created_at: string; emergency_flag: boolean; qt_type: string;
                 }) => (
                   <tr key={qt.id}
                     onClick={() => navigate(`/inspector/review/${qt.id}`)}
-                    className={`border-b border-smat-border last:border-0 hover:bg-smat-bg cursor-pointer ${qt.emergency_flag ? 'bg-red-50' : ''}`}>
-                    <td className="px-4 py-3 font-mono text-[12px] text-smat-blue font-semibold">{qt.wo_number}</td>
+                    className={`border-b border-smat-border last:border-0 hover:bg-smat-bg cursor-pointer ${qt.emergency_flag ? 'bg-red-50' : qt.qt_type === 'summary' ? 'bg-purple-50' : ''}`}>
+                    <td className="px-4 py-3">
+                      <p className="font-mono text-[12px] text-smat-blue font-semibold">{qt.wo_number}</p>
+                      {qt.qt_type === 'summary' && (
+                        <span className="text-[9px] font-bold text-purple-600 bg-purple-100 border border-purple-200 rounded px-1 py-0.5">ใบสรุปยอด</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-[12px] font-semibold">{qt.plate}</td>
                     <td className="px-4 py-3">
                       {qt.emergency_flag

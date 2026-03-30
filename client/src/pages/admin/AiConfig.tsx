@@ -3,7 +3,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAiConfig, useSaveAiConfig, type AiConfig } from '../../hooks/useAiConfig.js';
+import { useAutoApproveConfig, useSaveAutoApproveConfig } from '../../hooks/useSystemConfig.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
+import { toast } from '../../stores/toast.js';
 
 const schema = z.object({
   model:                z.string().min(1),
@@ -152,6 +154,141 @@ export function AiConfig() {
           </div>
         </form>
       )}
+
+      {/* ── Auto-Approval Config ── */}
+      <AutoApproveSection />
     </>
+  );
+}
+
+function AutoApproveSection() {
+  const { data: cfg, isLoading } = useAutoApproveConfig();
+  const save = useSaveAutoApproveConfig();
+
+  if (isLoading) return null;
+
+  const current = cfg ?? { enabled: false, mode: 'flag' as const, threshold: 5000 };
+
+  function handleToggleEnabled() {
+    const next = { ...current, enabled: !current.enabled };
+    save.mutate(next, {
+      onSuccess: () => toast.success('บันทึกการตั้งค่า Auto-Approve แล้ว'),
+      onError: () => toast.error('ไม่สามารถบันทึกได้'),
+    });
+  }
+
+  function handleModeChange(mode: 'auto' | 'flag') {
+    save.mutate({ ...current, mode }, {
+      onSuccess: () => toast.success('บันทึกการตั้งค่า Auto-Approve แล้ว'),
+      onError: () => toast.error('ไม่สามารถบันทึกได้'),
+    });
+  }
+
+  function handleThresholdChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const threshold = Number(e.target.value);
+    if (isNaN(threshold) || threshold < 0) return;
+    save.mutate({ ...current, threshold }, {
+      onSuccess: () => toast.success('บันทึก Threshold แล้ว'),
+      onError: () => toast.error('ไม่สามารถบันทึกได้'),
+    });
+  }
+
+  return (
+    <div className="mt-6">
+      <h2 className="font-display text-[15px] font-bold text-smat-text mb-1">Auto-Approval Settings</h2>
+      <p className="text-[13px] text-smat-text2 mb-4">ตั้งค่าการอนุมัติใบเสนอราคาอัตโนมัติตามวงเงิน</p>
+
+      <Card>
+        <CardHeader title="Auto-Approve Config" subtitle="ใช้กับ QT ที่ยอดไม่เกิน Threshold" />
+        <CardBody>
+          <div className="space-y-5">
+            {/* Enable toggle */}
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[13px] font-bold text-smat-text">เปิดใช้ Auto-Approve</p>
+                <p className="text-[11px] text-smat-text3 mt-0.5">
+                  เมื่อเปิด QT ที่ยอดไม่เกิน Threshold จะถูกจัดการตามโหมดที่เลือก
+                </p>
+              </div>
+              <button
+                onClick={handleToggleEnabled}
+                disabled={save.isPending}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0
+                  ${current.enabled ? 'bg-smat-green' : 'bg-smat-border2'} disabled:opacity-50`}>
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform
+                  ${current.enabled ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
+
+            {/* Threshold */}
+            <div>
+              <label className="block text-[11px] font-bold text-smat-text3 uppercase tracking-wider mb-1">
+                Threshold (฿) — QT ที่ยอด ≤ จำนวนนี้จะถูก Auto-Approve
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-bold text-smat-text2">฿</span>
+                <input
+                  type="number"
+                  defaultValue={current.threshold}
+                  onBlur={handleThresholdChange}
+                  min="0"
+                  step="500"
+                  disabled={save.isPending}
+                  className="w-40 border border-smat-border2 rounded-[8px] px-3 py-2 text-[13px] font-mono outline-none focus:border-smat-teal disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            {/* Mode */}
+            <div>
+              <p className="text-[11px] font-bold text-smat-text3 uppercase tracking-wider mb-3">โหมดการทำงาน</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {([
+                  {
+                    mode: 'auto' as const,
+                    label: 'A — อนุมัติอัตโนมัติ',
+                    desc: 'ระบบอนุมัติ QT ทันทีที่ยอดไม่เกิน Threshold โดยไม่ต้องรอ Inspector (เขียนลง DB + Audit Log)',
+                    icon: '⚡',
+                    color: 'border-smat-green bg-smat-green-lt',
+                    activeColor: 'border-smat-green bg-smat-green-lt text-smat-green',
+                  },
+                  {
+                    mode: 'flag' as const,
+                    label: 'B — Fast-Track Flag',
+                    desc: 'ระบบ flag QT ว่า "อนุมัติได้ทันที" แสดง Badge ในคิว แต่ Inspector ยังต้องกด Approve เอง',
+                    icon: '🏷️',
+                    color: 'border-smat-blue bg-smat-blue-lt',
+                    activeColor: 'border-smat-blue bg-smat-blue-lt text-smat-blue',
+                  },
+                ] as { mode: 'auto' | 'flag'; label: string; desc: string; icon: string; color: string; activeColor: string }[]).map(opt => (
+                  <button
+                    key={opt.mode}
+                    onClick={() => handleModeChange(opt.mode)}
+                    disabled={save.isPending || !current.enabled}
+                    className={`text-left p-4 rounded-[10px] border-2 transition-all disabled:opacity-40
+                      ${current.mode === opt.mode && current.enabled
+                        ? opt.activeColor
+                        : 'border-smat-border text-smat-text2 hover:border-smat-border2'}`}>
+                    <p className="text-[13px] font-bold mb-1">{opt.icon} {opt.label}</p>
+                    <p className="text-[11px] leading-snug">{opt.desc}</p>
+                    {current.mode === opt.mode && current.enabled && (
+                      <p className="text-[10px] font-bold mt-2">✓ กำลังใช้งาน</p>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Status summary */}
+            <div className={`p-3 rounded-[8px] text-[12px] font-semibold
+              ${current.enabled ? 'bg-smat-green-lt text-smat-green' : 'bg-smat-bg text-smat-text3'}`}>
+              {current.enabled
+                ? `✓ Auto-Approve เปิดอยู่ — โหมด ${current.mode === 'auto' ? 'A (อัตโนมัติ)' : 'B (Fast-Track Flag)'} สำหรับ QT ≤ ฿${current.threshold.toLocaleString()}`
+                : '○ Auto-Approve ปิดอยู่ — Inspector ต้องอนุมัติทุกรายการด้วยตนเอง'}
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+    </div>
   );
 }

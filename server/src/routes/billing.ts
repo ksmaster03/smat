@@ -8,6 +8,38 @@ import { sendSuccess, sendError } from '../lib/response.js';
 const router = Router();
 router.use(requireAuth);
 
+// GET /api/billing/approved-qt?woId=<uuid>
+router.get('/approved-qt', requireRole('service_center','payment','admin'), async (req: AuthRequest, res: Response) => {
+  const woId = req.query.woId as string | undefined;
+  if (!woId) return sendError(res, 'woId is required', 400);
+
+  const { rows } = await pool.query(
+    `SELECT q.id, q.status, q.grand_total, q.total_amount, q.vat_amount,
+            json_agg(
+              json_build_object(
+                'id', qi.id,
+                'description', qi.description,
+                'quantity', qi.quantity,
+                'unit_price', qi.unit_price,
+                'total_price', qi.total_price,
+                'sort_order', qi.sort_order
+              ) ORDER BY qi.sort_order
+            ) AS items
+     FROM quotations q
+     JOIN quotation_items qi ON qi.quotation_id = q.id
+     WHERE q.status IN ('approved','partially_approved')
+       AND q.qt_type = 'quotation'
+       AND q.work_order_id = $1
+       AND q.deleted_at IS NULL
+     GROUP BY q.id, q.status, q.grand_total, q.total_amount, q.vat_amount
+     ORDER BY q.created_at DESC
+     LIMIT 1`,
+    [woId]
+  );
+
+  return sendSuccess(res, rows[0] ?? null);
+});
+
 // GET /api/billing
 router.get('/', requireRole('payment','admin','cs_officer'), async (req: AuthRequest, res: Response) => {
   const flag = req.query.flag as string | undefined;
@@ -52,6 +84,14 @@ const createBillingSchema = z.object({
   totalInclVat:    z.number().nonnegative(),
   billoneRef:      z.string().optional(),
   notes:           z.string().optional(),
+  qtId:            z.string().uuid().optional(),
+  invoiceItems:    z.array(z.object({
+    description: z.string(),
+    quantity:    z.number(),
+    unitPrice:   z.number(),
+    totalPrice:  z.number(),
+  })).optional(),
+  documentUrl:     z.string().optional(),
 });
 
 // POST /api/billing
@@ -70,8 +110,23 @@ router.post('/', requireRole('service_center','payment','admin'), validate(creat
   let paymentFlag: 'green' | 'yellow' | 'red' = 'green';
   let flagReason: string | null = null;
 
-  // Check if billing total matches job summary
-  if (d.jobSummaryId) {
+  // If qtId provided, compare with QT grand_total
+  if (d.qtId) {
+    const qtRes = await pool.query(
+      'SELECT grand_total FROM quotations WHERE id = $1',
+      [d.qtId]
+    );
+    if (qtRes.rows[0]) {
+      const diff = Math.abs(Number(qtRes.rows[0].grand_total) - d.totalInclVat);
+      if (diff > 1) {
+        paymentFlag = 'red';
+        flagReason = `ยอด Invoice ต่างจาก QT ฿${diff.toFixed(2)}`;
+      } else {
+        paymentFlag = 'green';
+      }
+    }
+  } else if (d.jobSummaryId) {
+    // Check if billing total matches job summary
     const jsRes = await pool.query(
       'SELECT grand_total, has_red_flag FROM job_summaries WHERE id = $1',
       [d.jobSummaryId]
@@ -89,16 +144,25 @@ router.post('/', requireRole('service_center','payment','admin'), validate(creat
     }
   }
 
+  const matchStatus = d.qtId
+    ? (paymentFlag === 'green' ? 'matched' : 'adjusted')
+    : 'pending';
+
   try {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO billing_records
          (work_order_id, job_summary_id, service_center_id, invoice_number,
           billing_date, amount_excl_vat, vat_amount, total_incl_vat,
-          billone_ref, payment_flag, flag_reason, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+          billone_ref, payment_flag, flag_reason, notes,
+          qt_id, invoice_items, match_status, document_url)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
       [d.workOrderId, d.jobSummaryId ?? null, scId, d.invoiceNumber,
        d.billingDate, d.amountExclVat, d.vatAmount, d.totalInclVat,
-       d.billoneRef ?? null, paymentFlag, flagReason, d.notes ?? null]
+       d.billoneRef ?? null, paymentFlag, flagReason, d.notes ?? null,
+       d.qtId ?? null,
+       d.invoiceItems ? JSON.stringify(d.invoiceItems) : null,
+       matchStatus,
+       d.documentUrl ?? null]
     );
     return sendSuccess(res, { id: rows[0].id, paymentFlag, flagReason }, 201);
   } catch (err: unknown) {

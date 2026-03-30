@@ -6,23 +6,42 @@ export interface JobType {
   code: string;
   name_th: string;
   name_en: string | null;
-  requires_qt: boolean;
-  auto_approve_under: number;
+  category: 'General' | 'Emergency' | 'Periodic' | 'Claim';
+  symptoms: string | null;
+  avg_amount: number | null;
+  requires_qt: 'always' | 'above_5000' | 'never';
   is_active: boolean;
 }
 
-export function useJobTypes() {
+export function useJobTypes(activeOnly = true) {
   return useQuery({
-    queryKey: ['job-types'],
-    queryFn: () => api.get('/job-types').then(r => r.data.data as JobType[]),
-    staleTime: 30_000,
+    queryKey: ['job-types', activeOnly],
+    queryFn: () => api.get('/job-types', { params: { all: activeOnly ? undefined : '1' } })
+      .then(r => r.data.data as JobType[]),
+    staleTime: 60_000,
   });
 }
 
 export function useCreateJobType() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: Omit<JobType, 'id'>) => api.post('/job-types', payload).then(r => r.data),
+    mutationFn: (payload: {
+      code: string; nameTh: string; nameEn?: string;
+      category: string; symptoms?: string;
+      avgAmount?: number; requiresQt: string;
+    }) => api.post('/job-types', payload).then(r => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['job-types'] }),
+  });
+}
+
+export function useUpdateJobType() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: {
+      id: string; nameTh?: string; nameEn?: string;
+      category?: string; symptoms?: string;
+      avgAmount?: number; requiresQt?: string; isActive?: boolean;
+    }) => api.patch(`/job-types/${id}`, payload).then(r => r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['job-types'] }),
   });
 }

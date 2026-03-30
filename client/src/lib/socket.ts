@@ -4,7 +4,8 @@ import { useAuthStore } from '../stores/auth.js';
 let socket: Socket | null = null;
 
 export function getSocket(): Socket {
-  if (socket?.connected) return socket;
+  // Return existing socket even if still connecting (avoid duplicate instances)
+  if (socket) return socket;
 
   const token = useAuthStore.getState().accessToken;
   socket = io('/', {

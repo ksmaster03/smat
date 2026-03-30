@@ -9,8 +9,9 @@ const logger = pino({ level: 'info' });
 let io: SocketServer;
 
 export function initSocket(httpServer: HttpServer, clientUrl: string): SocketServer {
+  const allowedOrigins = clientUrl.split(',').map(s => s.trim());
   io = new SocketServer(httpServer, {
-    cors: { origin: clientUrl, credentials: true },
+    cors: { origin: allowedOrigins, credentials: true },
     path: '/socket.io',
   });
 

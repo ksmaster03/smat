@@ -27,7 +27,7 @@ interface StatCardProps {
 
 export function StatCard({ label, value, delta, deltaUp, color }: StatCardProps) {
   return (
-    <div className="relative bg-white border border-smat-border rounded-smat shadow-smat p-4 overflow-hidden">
+    <div className="relative bg-white border border-smat-border rounded-smat shadow-smat p-4 overflow-hidden transition-all duration-150 hover:shadow-smat-md hover:-translate-y-0.5 cursor-default">
       <div className={`absolute top-0 left-0 right-0 h-[3px] rounded-t-smat ${topBar[color]}`} />
       <p className={`font-mono text-3xl font-semibold leading-none mb-1 ${numColor[color]}`}>{value}</p>
       <p className="text-[11px] text-smat-text2 font-semibold">{label}</p>

@@ -22,6 +22,22 @@ export interface BillingRecord {
   created_at: string;
 }
 
+export interface ApprovedQtForBilling {
+  id: string;
+  status: string;
+  grand_total: number;
+  total_amount: number;
+  vat_amount: number;
+  items: {
+    id: string;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    total_price: number;
+    sort_order: number;
+  }[];
+}
+
 export function useBillingList(flag?: string) {
   return useQuery({
     queryKey: ['billing', flag],
@@ -38,6 +54,15 @@ export function useBillingByWo(woId: string | undefined) {
   });
 }
 
+export function useApprovedQtForBilling(woId: string | undefined) {
+  return useQuery({
+    queryKey: ['billing-approved-qt', woId],
+    queryFn: () => api.get('/billing/approved-qt', { params: { woId } }).then(r => r.data.data as ApprovedQtForBilling | null),
+    enabled: !!woId,
+    staleTime: 30_000,
+  });
+}
+
 export function useCreateBilling() {
   const qc = useQueryClient();
   return useMutation({
@@ -51,6 +76,14 @@ export function useCreateBilling() {
       totalInclVat: number;
       billoneRef?: string;
       notes?: string;
+      qtId?: string;
+      invoiceItems?: {
+        description: string;
+        quantity: number;
+        unitPrice: number;
+        totalPrice: number;
+      }[];
+      documentUrl?: string;
     }) => api.post('/billing', payload).then(r => r.data.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['billing'] }),
   });

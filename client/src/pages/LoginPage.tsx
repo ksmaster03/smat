@@ -14,13 +14,6 @@ type FormData = z.infer<typeof schema>;
 const forgotSchema = z.object({ email: z.string().email('อีเมลไม่ถูกต้อง') });
 type ForgotForm = z.infer<typeof forgotSchema>;
 
-const ROLES = [
-  { key: 'cs_officer',     label: 'CS Officer',      icon: '🎧', hint: 'cs@smat.co.th' },
-  { key: 'inspector',      label: 'Inspector',        icon: '🔍', hint: 'inspector@smat.co.th' },
-  { key: 'service_center', label: 'Service Center',   icon: '🔧', hint: 'service@smat.co.th' },
-  { key: 'admin',          label: 'Admin',            icon: '⚙️', hint: 'admin@smat.co.th' },
-];
-
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
 function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
@@ -79,7 +72,6 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
 }
 
 export function LoginPage() {
-  const [selectedRole, setSelectedRole] = useState('inspector');
   const [showForgot, setShowForgot] = useState(false);
   const login = useLogin();
   const googleLogin = useGoogleLogin();
@@ -90,15 +82,9 @@ export function LoginPage() {
     flow: 'implicit',
   });
 
-  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { email: 'admin@smat.co.th', password: 'Admin@1234' },
   });
-
-  const onRoleSelect = (role: typeof ROLES[0]) => {
-    setSelectedRole(role.key);
-    setValue('email', role.hint);
-  };
 
   return (
     <div className="min-h-screen bg-smat-bg flex items-center justify-center p-6">
@@ -119,26 +105,6 @@ export function LoginPage() {
         </div>
 
         <div className="bg-white border border-smat-border rounded-smat shadow-smat p-8">
-          {/* Role selector */}
-          <p className="text-[11px] font-bold text-smat-text2 uppercase tracking-wider mb-3">เข้าสู่ระบบในฐานะ</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
-            {ROLES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => onRoleSelect(r)}
-                className={`flex flex-col items-center gap-1 p-3 rounded-[8px] border text-center transition-all ${
-                  selectedRole === r.key
-                    ? 'bg-smat-blue-lt border-smat-blue text-smat-blue'
-                    : 'border-smat-border text-smat-text2 hover:bg-smat-bg'
-                }`}
-              >
-                <span className="text-xl">{r.icon}</span>
-                <span className="text-[9px] font-bold leading-tight">{r.label}</span>
-              </button>
-            ))}
-          </div>
-
           {/* Form */}
           <form onSubmit={handleSubmit((data) => login.mutate(data))} className="space-y-4">
             <div>

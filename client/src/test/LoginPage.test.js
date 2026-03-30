@@ -13,6 +13,12 @@ const mockUseLogin = vi.fn(() => ({
 }));
 vi.mock('../hooks/useAuth.js', () => ({
     useLogin: () => mockUseLogin(),
+    useGoogleLogin: () => vi.fn(),
+    useLogout: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock('@react-oauth/google', () => ({
+    GoogleOAuthProvider: ({ children }) => children,
+    useGoogleLogin: () => vi.fn(),
 }));
 function renderLoginPage() {
     const queryClient = new QueryClient({
@@ -34,7 +40,7 @@ describe('LoginPage', () => {
         expect(screen.getByText('SMAT Portal')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('email@smat.co.th')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /เข้าสู่ระบบ/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i })).toBeInTheDocument();
     });
     it('renders role selector buttons', () => {
         renderLoginPage();
@@ -52,7 +58,7 @@ describe('LoginPage', () => {
     it('shows validation error on empty email submit', async () => {
         renderLoginPage();
         const emailInput = screen.getByPlaceholderText('email@smat.co.th');
-        const submitButton = screen.getByRole('button', { name: /เข้าสู่ระบบ/i });
+        const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
         // Use the native input value setter to bypass react's synthetic event system
         const nativeInputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
         if (nativeInputValueSetter) {
@@ -69,7 +75,7 @@ describe('LoginPage', () => {
         renderLoginPage();
         const emailInput = screen.getByPlaceholderText('email@smat.co.th');
         const passwordInput = screen.getByPlaceholderText('••••••••');
-        const submitButton = screen.getByRole('button', { name: /เข้าสู่ระบบ/i });
+        const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
         // Set valid email but clear password
         fireEvent.change(emailInput, { target: { value: 'admin@smat.co.th' } });
         fireEvent.change(passwordInput, { target: { value: '' } });
@@ -99,7 +105,7 @@ describe('LoginPage', () => {
     });
     it('calls login.mutate when form is submitted with valid data', async () => {
         renderLoginPage();
-        const submitButton = screen.getByRole('button', { name: /เข้าสู่ระบบ/i });
+        const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
         fireEvent.click(submitButton);
         await waitFor(() => {
             expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ email: expect.any(String), password: expect.any(String) }));

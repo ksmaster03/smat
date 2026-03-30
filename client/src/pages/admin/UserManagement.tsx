@@ -9,7 +9,16 @@ import { Badge } from '../../components/ui/Badge.js';
 
 interface User {
   id: string; email: string; full_name: string; role: string;
-  department: string | null; is_active: boolean; last_login_at: string | null; created_at: string;
+  department: string | null; is_active: boolean; mfa_enabled: boolean;
+  last_login_at: string | null; created_at: string;
+  service_center_id: string | null; service_center_name: string | null; service_center_code: string | null;
+}
+
+interface ServiceCenter { id: string; code: string; name_th: string; brand: string; }
+
+interface EditState {
+  fullName: string; email: string; role: string; department: string;
+  newPassword: string; serviceCenterId: string;
 }
 
 const ROLE_LABELS: Record<string, { label: string; variant: 'blue'|'green'|'orange'|'purple'|'teal' }> = {
@@ -31,7 +40,9 @@ type CreateForm = z.infer<typeof createSchema>;
 
 export function UserManagement() {
   const [showForm, setShowForm] = useState(false);
-  const [resetUserId, setResetUserId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editState, setEditState] = useState<EditState>({ fullName: '', email: '', role: '', department: '', newPassword: '', serviceCenterId: '' });
+  const [editError, setEditError] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const { data: users = [], isLoading } = useQuery({
@@ -39,9 +50,24 @@ export function UserManagement() {
     queryFn: () => api.get('/users').then(r => r.data.data as User[]),
   });
 
+  const { data: serviceCenters = [] } = useQuery({
+    queryKey: ['service-centers'],
+    queryFn: () => api.get('/service-centers').then(r => r.data.data as ServiceCenter[]),
+  });
+
   const createUser = useMutation({
     mutationFn: (d: CreateForm) => api.post('/users', d).then(r => r.data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setShowForm(false); reset(); },
+  });
+
+  const updateUser = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
+      api.patch(`/users/${id}`, payload).then(r => r.data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); qc.invalidateQueries({ queryKey: ['service-centers'] }); setEditingId(null); setEditError(null); },
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      setEditError(msg ?? 'เกิดข้อผิดพลาด');
+    },
   });
 
   const toggleActive = useMutation({
@@ -50,16 +76,39 @@ export function UserManagement() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
   });
 
-  const resetPwd = useMutation({
-    mutationFn: ({ id, newPassword }: { id: string; newPassword: string }) =>
-      api.patch(`/users/${id}/reset-password`, { newPassword }).then(r => r.data),
-    onSuccess: () => setResetUserId(null),
-  });
-
   const { register, handleSubmit, reset, formState: { errors } } = useForm<CreateForm>({
     resolver: zodResolver(createSchema),
     defaultValues: { role: 'cs_officer' },
   });
+
+  const openEdit = (u: User) => {
+    setEditingId(u.id);
+    setEditError(null);
+    setEditState({
+      fullName: u.full_name,
+      email: u.email,
+      role: u.role,
+      department: u.department ?? '',
+      newPassword: '',
+      serviceCenterId: u.service_center_id ?? '',
+    });
+  };
+
+  const saveEdit = (u: User) => {
+    const payload: Record<string, unknown> = {};
+    if (editState.fullName   !== u.full_name)              payload.fullName   = editState.fullName;
+    if (editState.email      !== u.email)                  payload.email      = editState.email;
+    if (editState.role       !== u.role)                   payload.role       = editState.role;
+    if (editState.department !== (u.department ?? ''))     payload.department = editState.department;
+    if (editState.newPassword.length >= 8)                 payload.newPassword = editState.newPassword;
+    // service center linking
+    if (editState.role === 'service_center' || u.role === 'service_center') {
+      const scId = editState.serviceCenterId || null;
+      if (scId !== u.service_center_id) payload.serviceCenterId = scId;
+    }
+    if (Object.keys(payload).length === 0) { setEditingId(null); return; }
+    updateUser.mutate({ id: u.id, payload });
+  };
 
   const byRole = (role: string) => users.filter(u => u.role === role);
 
@@ -136,16 +185,6 @@ export function UserManagement() {
         </Card>
       )}
 
-      {/* Reset Password Modal */}
-      {resetUserId && (
-        <ResetPasswordModal
-          userId={resetUserId}
-          onClose={() => setResetUserId(null)}
-          onConfirm={(pwd) => resetPwd.mutate({ id: resetUserId, newPassword: pwd })}
-          loading={resetPwd.isPending}
-        />
-      )}
-
       {/* Users Table */}
       <Card>
         <CardHeader title="รายการผู้ใช้งาน" />
@@ -154,10 +193,10 @@ export function UserManagement() {
             <div className="p-8 text-center text-smat-text3">กำลังโหลด...</div>
           ) : (
             <div className="overflow-x-auto">
-            <table className="w-full border-collapse min-w-[640px]">
+            <table className="w-full border-collapse min-w-[800px]">
               <thead>
                 <tr className="bg-smat-bg border-b border-smat-border">
-                  {['ชื่อ','อีเมล','Role','แผนก','เข้าล่าสุด','สถานะ',''].map(h => (
+                  {['ชื่อ / อีเมล','Role','แผนก / ศูนย์บริการ','เข้าล่าสุด','สถานะ',''].map(h => (
                     <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold text-smat-text3 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -165,12 +204,92 @@ export function UserManagement() {
               <tbody>
                 {users.map(u => {
                   const r = ROLE_LABELS[u.role] ?? { label: u.role, variant: 'gray' as const };
+                  const isEditing = editingId === u.id;
+
+                  if (isEditing) {
+                    return (
+                      <tr key={u.id} className="border-b border-smat-border bg-blue-50">
+                        <td className="px-3 py-2" colSpan={6}>
+                          <div className="grid grid-cols-3 gap-3 mb-2">
+                            <div>
+                              <label className="block text-[10px] font-bold text-smat-text3 mb-1">ชื่อ-นามสกุล</label>
+                              <input value={editState.fullName}
+                                onChange={e => setEditState(s => ({ ...s, fullName: e.target.value }))}
+                                className="w-full border border-smat-border2 rounded-[6px] px-2 py-1.5 text-[12px] outline-none focus:border-smat-blue bg-white" />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-smat-text3 mb-1">อีเมล</label>
+                              <input value={editState.email} type="email"
+                                onChange={e => setEditState(s => ({ ...s, email: e.target.value }))}
+                                className="w-full border border-smat-border2 rounded-[6px] px-2 py-1.5 text-[12px] outline-none focus:border-smat-blue bg-white" />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-smat-text3 mb-1">Role</label>
+                              <select value={editState.role}
+                                onChange={e => setEditState(s => ({ ...s, role: e.target.value, serviceCenterId: '' }))}
+                                className="w-full border border-smat-border2 rounded-[6px] px-2 py-1.5 text-[12px] bg-white outline-none focus:border-smat-blue">
+                                <option value="cs_officer">CS Officer</option>
+                                <option value="inspector">Inspector</option>
+                                <option value="service_center">Service Center</option>
+                                <option value="payment">Payment</option>
+                                <option value="admin">Admin</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-smat-text3 mb-1">แผนก</label>
+                              <input value={editState.department} placeholder="เช่น SMAT HQ"
+                                onChange={e => setEditState(s => ({ ...s, department: e.target.value }))}
+                                className="w-full border border-smat-border2 rounded-[6px] px-2 py-1.5 text-[12px] outline-none focus:border-smat-blue bg-white" />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-smat-text3 mb-1">รหัสผ่านใหม่ (ปล่อยว่างถ้าไม่เปลี่ยน)</label>
+                              <input value={editState.newPassword} type="password" placeholder="อย่างน้อย 8 ตัว"
+                                onChange={e => setEditState(s => ({ ...s, newPassword: e.target.value }))}
+                                className="w-full border border-smat-border2 rounded-[6px] px-2 py-1.5 text-[12px] outline-none focus:border-smat-blue bg-white" />
+                            </div>
+                            {editState.role === 'service_center' && (
+                              <div>
+                                <label className="block text-[10px] font-bold text-smat-text3 mb-1">ศูนย์บริการ</label>
+                                <select value={editState.serviceCenterId}
+                                  onChange={e => setEditState(s => ({ ...s, serviceCenterId: e.target.value }))}
+                                  className="w-full border border-smat-border2 rounded-[6px] px-2 py-1.5 text-[12px] bg-white outline-none focus:border-smat-blue">
+                                  <option value="">— ไม่ผูก —</option>
+                                  {serviceCenters.map(sc => (
+                                    <option key={sc.id} value={sc.id}>[{sc.code}] {sc.name_th}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+                          {editError && <p className="text-[11px] text-smat-red mb-2">{editError}</p>}
+                          <div className="flex gap-2">
+                            <button onClick={() => saveEdit(u)} disabled={updateUser.isPending}
+                              className="px-4 py-1.5 bg-smat-blue text-white rounded-[6px] text-[11px] font-bold disabled:opacity-60">
+                              {updateUser.isPending ? 'กำลังบันทึก...' : 'บันทึก'}
+                            </button>
+                            <button onClick={() => { setEditingId(null); setEditError(null); }}
+                              className="px-4 py-1.5 border border-smat-border2 rounded-[6px] text-[11px] font-bold text-smat-text2 hover:bg-white">
+                              ยกเลิก
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
                   return (
                     <tr key={u.id} className={`border-b border-smat-border last:border-0 hover:bg-smat-bg ${!u.is_active ? 'opacity-50' : ''}`}>
-                      <td className="px-4 py-3 text-[12px] font-semibold">{u.full_name}</td>
-                      <td className="px-4 py-3 text-[11px] font-mono text-smat-text2">{u.email}</td>
+                      <td className="px-4 py-3">
+                        <p className="text-[12px] font-semibold">{u.full_name}</p>
+                        <p className="text-[10px] font-mono text-smat-text3">{u.email}</p>
+                      </td>
                       <td className="px-4 py-3"><Badge variant={r.variant}>{r.label}</Badge></td>
-                      <td className="px-4 py-3 text-[11px] text-smat-text3">{u.department ?? '—'}</td>
+                      <td className="px-4 py-3 text-[11px] text-smat-text3">
+                        {u.role === 'service_center' && u.service_center_name
+                          ? <span className="font-semibold text-smat-green">[{u.service_center_code}] {u.service_center_name}</span>
+                          : (u.department ?? '—')
+                        }
+                      </td>
                       <td className="px-4 py-3 font-mono text-[10px] text-smat-text3">
                         {u.last_login_at ? new Date(u.last_login_at).toLocaleDateString('th-TH') : '—'}
                       </td>
@@ -186,9 +305,9 @@ export function UserManagement() {
                         </button>
                       </td>
                       <td className="px-4 py-3">
-                        <button onClick={() => setResetUserId(u.id)}
+                        <button onClick={() => openEdit(u)}
                           className="text-[10px] font-bold text-smat-text3 hover:text-smat-blue hover:underline">
-                          รีเซ็ตPWD
+                          ✏ แก้ไข
                         </button>
                       </td>
                     </tr>
@@ -213,34 +332,5 @@ export function UserManagement() {
         ))}
       </div>
     </>
-  );
-}
-
-function ResetPasswordModal({ onClose, onConfirm, loading }: {
-  userId?: string; onClose: () => void; onConfirm: (pwd: string) => void; loading: boolean;
-}) {
-  const [pwd, setPwd] = useState('');
-  return (
-    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center">
-      <div className="bg-white rounded-smat shadow-smat-md p-6 w-80">
-        <h3 className="font-display text-[15px] font-bold text-smat-text mb-4">รีเซ็ตรหัสผ่าน</h3>
-        <input
-          type="password" value={pwd} onChange={e => setPwd(e.target.value)}
-          placeholder="รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)"
-          className="w-full border border-smat-border2 rounded-[8px] px-3 py-2 text-[13px] mb-4 outline-none focus:border-smat-teal"
-        />
-        <div className="flex gap-2">
-          <button onClick={() => pwd.length >= 8 && onConfirm(pwd)}
-            disabled={pwd.length < 8 || loading}
-            className="flex-1 py-2 bg-smat-teal text-white rounded-[8px] text-[12px] font-bold disabled:opacity-50">
-            {loading ? 'กำลังรีเซ็ต...' : 'ยืนยัน'}
-          </button>
-          <button onClick={onClose}
-            className="flex-1 py-2 border border-smat-border2 rounded-[8px] text-[12px] font-bold text-smat-text2 hover:bg-smat-bg">
-            ยกเลิก
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

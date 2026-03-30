@@ -17,12 +17,16 @@ import { JobTypesAdmin } from './pages/admin/JobTypesAdmin.js';
 import { ApiKeyManagement } from './pages/admin/ApiKeyManagement.js';
 import { AiConfig } from './pages/admin/AiConfig.js';
 import { SecuritySettings } from './pages/admin/SecuritySettings.js';
+import { LoginLogs } from './pages/admin/LoginLogs.js';
+import { RegistrationRequests } from './pages/admin/RegistrationRequests.js';
 import { InspectorDashboard } from './pages/inspector/InspectorDashboard.js';
 import { QtReview } from './pages/inspector/QtReview.js';
 import { RetroactiveApproval } from './pages/inspector/RetroactiveApproval.js';
 import { RejectAnalytics } from './pages/inspector/RejectAnalytics.js';
 import { InspectorMessages } from './pages/inspector/InspectorMessages.js';
 import { InspectorHistory } from './pages/inspector/InspectorHistory.js';
+import { InServiceTracking } from './pages/inspector/InServiceTracking.js';
+import { PartsWaitingInspector } from './pages/inspector/PartsWaitingInspector.js';
 import { ServiceDashboard } from './pages/service/ServiceDashboard.js';
 import { SubmitQtForm } from './pages/service/SubmitQtForm.js';
 import { JobSummaryForm } from './pages/service/JobSummaryForm.js';
@@ -31,6 +35,7 @@ import { WaitingPartsForm } from './pages/service/WaitingPartsForm.js';
 import { WoStatusUpdate } from './pages/service/WoStatusUpdate.js';
 import { ServiceMessages } from './pages/service/ServiceMessages.js';
 import { ServiceHistory } from './pages/service/ServiceHistory.js';
+import { ServiceWoDetail } from './pages/service/ServiceWoDetail.js';
 import { MonitorDashboard } from './pages/monitor/MonitorDashboard.js';
 import { PaymentFlagging } from './pages/monitor/PaymentFlagging.js';
 import { IntegrationHub } from './pages/monitor/IntegrationHub.js';
@@ -41,10 +46,14 @@ import { CsMessages } from './pages/cs/CsMessages.js';
 import { TrackWo } from './pages/cs/TrackWo.js';
 import { LoanerCar } from './pages/cs/LoanerCar.js';
 import { CsHistory } from './pages/cs/CsHistory.js';
+import { LandingPage } from './pages/LandingPage.js';
 import { RequireAuth } from './components/auth/RequireAuth.js';
 import { useAuthStore } from './stores/auth.js';
 import { useNotifications } from './hooks/useNotifications.js';
 import { getSocket, disconnectSocket } from './lib/socket.js';
+import { ToastContainer } from './components/ui/ToastContainer.js';
+import { CreateWo } from './pages/cs/CreateWo.js';
+import { WoKanban } from './pages/cs/WoKanban.js';
 
 function AppInit() {
   const user = useAuthStore((s) => s.user);
@@ -73,16 +82,20 @@ export default function App() {
   return (
     <>
       <AppInit />
+      <ToastContainer />
       <Routes>
         <Route path="/login"          element={<LoginPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/unauthorized"   element={<UnauthorizedPage />} />
-        <Route path="/"               element={<HomeRedirect />} />
+        <Route path="/"               element={<LandingPage />} />
+        <Route path="/home"           element={<HomeRedirect />} />
 
         {/* Customer Service */}
         <Route path="/cs" element={<RequireAuth allowedRoles={['cs_officer','admin']}><CsDashboard /></RequireAuth>}>
           <Route index           element={<Navigate to="/cs/inbox" replace />} />
           <Route path="inbox"    element={<WoInbox />} />
+          <Route path="create"   element={<CreateWo />} />
+          <Route path="kanban"   element={<WoKanban />} />
           <Route path="wo/:id"   element={<WoDetail />} />
           <Route path="chat/:woId" element={<ChatPage />} />
           <Route path="track"    element={<TrackWo />} />
@@ -102,14 +115,17 @@ export default function App() {
           <Route path="status"       element={<WoStatusUpdate />} />
           <Route path="messages"     element={<ServiceMessages />} />
           <Route path="history"      element={<ServiceHistory />} />
+          <Route path="wo/:id"       element={<ServiceWoDetail />} />
         </Route>
 
         {/* Inspector */}
         <Route path="/inspector" element={<RequireAuth allowedRoles={['inspector','admin']}><InspectorDashboard /></RequireAuth>}>
-          <Route index             element={<Navigate to="/inspector/queue" replace />} />
-          <Route path="review/:id" element={<QtReview />} />
-          <Route path="chat/:woId" element={<ChatPage />} />
-          <Route path="retroactive"      element={<RetroactiveApproval />} />
+          <Route index             element={null} />
+          <Route path="review/:id"    element={<QtReview />} />
+          <Route path="in-service"    element={<InServiceTracking />} />
+          <Route path="parts-waiting" element={<PartsWaitingInspector />} />
+          <Route path="chat/:woId"    element={<ChatPage />} />
+          <Route path="retroactive"   element={<RetroactiveApproval />} />
           <Route path="reject-analytics" element={<RejectAnalytics />} />
           <Route path="history"    element={<InspectorHistory />} />
           <Route path="messages"   element={<InspectorMessages />} />
@@ -137,6 +153,8 @@ export default function App() {
           <Route path="api-keys"       element={<ApiKeyManagement />} />
           <Route path="ai-config"      element={<AiConfig />} />
           <Route path="security"       element={<SecuritySettings />} />
+          <Route path="login-logs"     element={<LoginLogs />} />
+          <Route path="registrations"  element={<RegistrationRequests />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

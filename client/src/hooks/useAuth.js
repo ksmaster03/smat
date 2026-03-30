@@ -2,6 +2,13 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { useAuthStore } from '../stores/auth.js';
 import { useNavigate } from 'react-router-dom';
+const ROLE_ROUTES = {
+    cs_officer: '/cs',
+    inspector: '/inspector',
+    service_center: '/service',
+    payment: '/monitor',
+    admin: '/admin',
+};
 export function useLogin() {
     const setAuth = useAuthStore((s) => s.setAuth);
     const navigate = useNavigate();
@@ -9,16 +16,29 @@ export function useLogin() {
         mutationFn: (payload) => api.post('/auth/login', payload).then((r) => r.data.data),
         onSuccess: (data) => {
             setAuth(data.accessToken, data.user);
-            // Redirect based on role
-            const routes = {
-                cs_officer: '/cs',
-                inspector: '/inspector',
-                service_center: '/service',
-                payment: '/monitor',
-                admin: '/admin',
-            };
-            navigate(routes[data.user.role] ?? '/');
+            navigate(ROLE_ROUTES[data.user.role] ?? '/');
         },
+    });
+}
+export function useGoogleLogin() {
+    const setAuth = useAuthStore((s) => s.setAuth);
+    const navigate = useNavigate();
+    return useMutation({
+        mutationFn: (accessToken) => api.post('/auth/google/verify', { access_token: accessToken }).then((r) => r.data.data),
+        onSuccess: (data) => {
+            setAuth(data.accessToken, data.user);
+            navigate(ROLE_ROUTES[data.user.role] ?? '/');
+        },
+    });
+}
+export function useForgotPassword() {
+    return useMutation({
+        mutationFn: (email) => api.post('/auth/forgot-password', { email }).then((r) => r.data),
+    });
+}
+export function useResetPassword() {
+    return useMutation({
+        mutationFn: ({ token, newPassword }) => api.post('/auth/reset-password', { token, newPassword }).then((r) => r.data),
     });
 }
 export function useLogout() {

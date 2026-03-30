@@ -1,7 +1,16 @@
 import { Router, type Request, type Response } from 'express';
+import { createWriteStream, mkdirSync, existsSync } from 'fs';
+import { join, extname, dirname } from 'path';
+import { fileURLToPath } from 'url';
+import { randomBytes } from 'crypto';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { sendSuccess, sendError } from '../lib/response.js';
 import { analyzeQuotationDocument } from '../lib/aiAnalyzer.js';
+import { pool } from '../db/pool.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const UPLOAD_DIR = join(__dirname, '../../uploads');
+if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const router = Router();
 router.use(requireAuth);
@@ -57,6 +66,7 @@ router.post(
 
     let fileBuffer: Buffer | null = null;
     let mimeType = 'application/octet-stream';
+    let originalName = 'quotation';
 
     for (const part of parts) {
       const [headerStr, ...bodyParts] = part.split('\r\n\r\n');
@@ -64,8 +74,10 @@ router.post(
       const headers = headerStr.toLowerCase();
 
       if (headers.includes('filename=')) {
-        const ctMatch = headerStr.match(/Content-Type:\s*([^\r\n]+)/i);
-        if (ctMatch) mimeType = ctMatch[1].trim();
+        const ctMatch   = headerStr.match(/Content-Type:\s*([^\r\n]+)/i);
+        const nameMatch = headerStr.match(/filename="([^"]+)"/i);
+        if (ctMatch)   mimeType     = ctMatch[1].trim();
+        if (nameMatch) originalName = nameMatch[1];
         fileBuffer = Buffer.from(bodyRaw, 'binary');
       }
     }
@@ -75,6 +87,24 @@ router.post(
       return sendError(res, 'File type not allowed (jpeg, png, webp, pdf only)', 415);
     }
 
+    // Save file to disk so inspector can preview it later
+    const ext      = extname(originalName) || '.pdf';
+    const safeName = `${randomBytes(16).toString('hex')}${ext}`;
+    const filePath = join(UPLOAD_DIR, safeName);
+    await new Promise<void>((resolve, reject) => {
+      const ws = createWriteStream(filePath);
+      ws.write(fileBuffer!);
+      ws.end();
+      ws.on('finish', resolve);
+      ws.on('error', reject);
+    });
+    const { rows: docRows } = await pool.query<{ id: string }>(
+      `INSERT INTO documents (entity_type, entity_id, file_name, file_path, file_size, mime_type, uploaded_by)
+       VALUES ('quotation_draft', $1, $2, $3, $4, $5, $6) RETURNING id`,
+      [req.user!.id, originalName, filePath, fileBuffer.length, mimeType, req.user!.id]
+    );
+    const fileUrl = `/api/uploads/serve/${docRows[0].id}`;
+
     const base64Data = fileBuffer.toString('base64');
 
     const result = await analyzeQuotationDocument(
@@ -82,7 +112,7 @@ router.post(
       mimeType as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' | 'application/pdf'
     );
 
-    return sendSuccess(res, result);
+    return sendSuccess(res, { ...result, fileUrl });
   }
 );
 

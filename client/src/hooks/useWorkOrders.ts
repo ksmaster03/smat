@@ -80,3 +80,50 @@ export function useCreateWorkOrder() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['work-orders'] }),
   });
 }
+
+export function useUpdateWorkOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: {
+      id: string;
+      serviceType?: 'General' | 'Emergency' | 'Periodic' | 'Claim';
+      description?: string;
+      scheduledDate?: string | null;
+      emergencyFlag?: boolean;
+      serviceCenterId?: string | null;
+    }) => api.patch(`/work-orders/${id}`, payload).then(r => r.data.data),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ['work-orders'] });
+      qc.invalidateQueries({ queryKey: ['work-orders', vars.id] });
+    },
+  });
+}
+
+export function useInServiceWos() {
+  return useQuery({
+    queryKey: ['work-orders', { status: 'In Service', limit: 100 }],
+    queryFn: () =>
+      api.get('/work-orders', { params: { status: 'In Service', limit: 100 } })
+        .then(r => r.data.data as { items: WoListItem[]; total: number; page: number; limit: number }),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
+export interface TimelineEvent {
+  id: string;
+  action: string;
+  description: string | null;
+  created_at: string;
+  user_email: string | null;
+  user_name: string | null;
+}
+
+export function useWoTimeline(id: string | undefined) {
+  return useQuery({
+    queryKey: ['wo-timeline', id],
+    queryFn: () => api.get(`/work-orders/${id}/timeline`).then(r => r.data.data as TimelineEvent[]),
+    enabled: !!id,
+    staleTime: 30_000,
+  });
+}

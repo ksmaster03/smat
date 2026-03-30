@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { createWriteStream, mkdirSync, existsSync } from 'fs';
+import { createWriteStream, mkdirSync, existsSync, createReadStream } from 'fs';
 import { join, basename, extname, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { randomBytes } from 'crypto';
@@ -8,7 +8,6 @@ import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 import { sendSuccess, sendError } from '../lib/response.js';
 
 const router = Router();
-router.use(requireAuth);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const UPLOAD_DIR = join(__dirname, '../../uploads');
@@ -18,7 +17,7 @@ const ALLOWED_TYPES = new Set(['image/jpeg','image/png','image/webp','applicatio
 const MAX_SIZE = 20 * 1024 * 1024; // 20MB
 
 // POST /api/uploads  — multipart/form-data: file, entityType, entityId
-router.post('/', async (req: AuthRequest & Request, res: Response) => {
+router.post('/', requireAuth, async (req: AuthRequest & Request, res: Response) => {
   const contentType = req.headers['content-type'] ?? '';
   if (!contentType.includes('multipart/form-data')) {
     return sendError(res, 'Content-Type must be multipart/form-data', 400);
@@ -99,8 +98,37 @@ router.post('/', async (req: AuthRequest & Request, res: Response) => {
   return sendSuccess(res, { id: rows[0].id, fileName: originalName, size: fileBuffer.length }, 201);
 });
 
+// GET /api/uploads/serve/:id  — stream file content to browser (accepts ?token= for direct tab opens)
+router.get('/serve/:id', async (req: AuthRequest & Request, res: Response) => {
+  // Accept token from query string (for direct browser tab opens) or Authorization header
+  const queryToken = req.query.token as string | undefined;
+  const headerToken = req.headers.authorization?.startsWith('Bearer ')
+    ? req.headers.authorization.slice(7)
+    : undefined;
+  const token = queryToken ?? headerToken;
+  if (!token) return sendError(res, 'Unauthorized', 401);
+  try {
+    const { verifyAccessToken } = await import('../lib/jwt.js');
+    const payload = verifyAccessToken(token);
+    req.user = { id: payload.sub, email: payload.email, role: payload.role };
+  } catch {
+    return sendError(res, 'Token invalid or expired', 401);
+  }
+  const { rows } = await pool.query<{ file_path: string; file_name: string; mime_type: string }>(
+    'SELECT file_path, file_name, mime_type FROM documents WHERE id = $1',
+    [req.params.id]
+  );
+  if (!rows[0]) return sendError(res, 'File not found', 404);
+  const { file_path, file_name, mime_type } = rows[0];
+  if (!existsSync(file_path)) return sendError(res, 'File missing on disk', 404);
+
+  res.setHeader('Content-Type', mime_type);
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file_name)}"`);
+  createReadStream(file_path).pipe(res as unknown as NodeJS.WritableStream);
+});
+
 // GET /api/uploads/:entityType/:entityId
-router.get('/:entityType/:entityId', async (req: AuthRequest, res: Response) => {
+router.get('/:entityType/:entityId', requireAuth, async (req: AuthRequest, res: Response) => {
   const { entityType, entityId } = req.params;
   const { rows } = await pool.query(
     `SELECT id, file_name, file_size, mime_type, created_at

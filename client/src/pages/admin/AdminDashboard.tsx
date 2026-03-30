@@ -2,8 +2,9 @@ import { AppShell } from '../../components/layout/AppShell.js';
 import { Sidebar, type NavItem } from '../../components/layout/Sidebar.js';
 import { Outlet, useLocation } from 'react-router-dom';
 import { StatCard } from '../../components/ui/StatCard.js';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
+import { toast } from '../../stores/toast.js';
 
 const navItems: NavItem[] = [
   { id: 'a-users',          icon: '👥', label: 'จัดการ User',       path: '/admin/users' },
@@ -16,6 +17,8 @@ const navItems: NavItem[] = [
   { id: 'a-api-keys',       icon: '🔑', label: 'API Keys',          path: '/admin/api-keys' },
   { id: 'a-ai-config',      icon: '🤖', label: 'AI Config',         path: '/admin/ai-config' },
   { id: 'a-security',       icon: '🛡️', label: 'Security',          path: '/admin/security' },
+  { id: 'a-login-logs',    icon: '🔐', label: 'Login Logs',        path: '/admin/login-logs' },
+  { id: 'a-registrations', icon: '📩', label: 'ใบสมัครศูนย์',       path: '/admin/registrations' },
 ];
 
 export function AdminDashboard() {
@@ -40,10 +43,34 @@ export function AdminDashboard() {
 }
 
 function AdminOverview() {
+  const qc = useQueryClient();
+
   const { data: roiData } = useQuery({
     queryKey: ['roi'],
     queryFn: () => api.get('/roi').then(r => r.data.data),
     staleTime: 60_000,
+  });
+
+  const seedWo = useMutation({
+    mutationFn: () => api.post('/work-orders/seed').then(r => r.data.data),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ['work-orders'] });
+      qc.invalidateQueries({ queryKey: ['quotations'] });
+      qc.invalidateQueries({ queryKey: ['badges'] });
+      qc.invalidateQueries({ queryKey: ['roi'] });
+      toast.success(`สร้าง ${d.created} Work Orders สำเร็จ: ${(d.wo_numbers as string[]).slice(0, 3).join(', ')}...`);
+    },
+    onError: (e: Error) => toast.error(`ล้มเหลว: ${e.message}`),
+  });
+
+  const seedQt = useMutation({
+    mutationFn: () => api.post('/quotations/seed-demo').then(r => r.data.data),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ['quotations'] });
+      qc.invalidateQueries({ queryKey: ['badges'] });
+      toast.success(`สร้าง ${d.created} Quotations รอ Inspector สำเร็จ`);
+    },
+    onError: (e: Error) => toast.error(`ล้มเหลว: ${e.message}`),
   });
 
   const r = roiData as {
@@ -55,17 +82,49 @@ function AdminOverview() {
 
   return (
     <>
-      <h1 className="font-display text-xl font-bold text-smat-text mb-1">Admin Dashboard</h1>
-      <p className="text-[13px] text-smat-text2 mb-6">ภาพรวมระบบ SMAT</p>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-6">
-        <StatCard label="ผู้ใช้งาน"          value={r?.users?.total ?? 24}                     color="blue"   />
-        <StatCard label="ศูนย์บริการ"          value={r?.users?.serviceCenters ?? 42}            color="green"  />
-        <StatCard label="WO ทั้งหมด"           value={(r?.overview?.totalWo ?? 38632).toLocaleString()} color="purple" />
-        <StatCard label="เวลาที่ประหยัด (hr)"  value={(r?.roi?.totalSavedHours ?? 0).toLocaleString()} color="teal" delta="vs. manual process" deltaUp />
+      <div className="flex items-start justify-between gap-4 mb-1">
+        <div>
+          <h1 className="font-display text-xl font-bold text-smat-text">Admin Dashboard</h1>
+          <p className="text-[13px] text-smat-text2 mt-0.5">ภาพรวมระบบ SMAT</p>
+        </div>
+        <div className="flex gap-2 flex-shrink-0">
+          <button
+            onClick={() => seedWo.mutate()}
+            disabled={seedWo.isPending}
+            className="px-3 py-1.5 text-[11px] font-bold border border-smat-border2 text-smat-text2 rounded-[6px] hover:bg-smat-bg disabled:opacity-40 whitespace-nowrap"
+          >
+            {seedWo.isPending ? 'กำลังสร้าง...' : '+ Seed WO'}
+          </button>
+          <button
+            onClick={() => seedQt.mutate()}
+            disabled={seedQt.isPending}
+            className="px-3 py-1.5 text-[11px] font-bold border border-smat-border2 text-smat-text2 rounded-[6px] hover:bg-smat-bg disabled:opacity-40 whitespace-nowrap"
+          >
+            {seedQt.isPending ? 'กำลังสร้าง...' : '+ Seed QT'}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-3.5 mb-6 mt-6">
+        <StatCard label="ผู้ใช้งาน"          value={r?.users?.total ?? '—'}                              color="blue"   />
+        <StatCard label="ศูนย์บริการ"          value={r?.users?.serviceCenters ?? '—'}                   color="green"  />
+        <StatCard label="WO ทั้งหมด"           value={r?.overview?.totalWo?.toLocaleString() ?? '—'}      color="purple" />
+        <StatCard label="เวลาที่ประหยัด (hr)"  value={(r?.roi?.totalSavedHours ?? 0).toLocaleString()}    color="teal"   delta="vs. manual process" deltaUp />
       </div>
       <div className="grid grid-cols-2 gap-3.5">
-        <StatCard label="AI Confidence เฉลี่ย"  value={`${r?.quotation?.avgAiConfidence ?? 96.4}%`} color="orange" />
-        <StatCard label="ระบบ"  value="Online ✓" color="green" />
+        <StatCard label="AI Confidence เฉลี่ย" value={r?.quotation?.avgAiConfidence ? `${r.quotation.avgAiConfidence}%` : '—'} color="orange" />
+        <StatCard label="ระบบ"                  value="Online ✓"                                           color="green"  />
+      </div>
+
+      {/* Seed data guide */}
+      <div className="mt-6 p-4 bg-smat-bg border border-smat-border rounded-[10px]">
+        <p className="text-[11px] font-bold text-smat-text3 uppercase tracking-wider mb-2">คู่มือ Seed ข้อมูลทดสอบ</p>
+        <ol className="text-[12px] text-smat-text2 space-y-1 list-decimal list-inside">
+          <li>กด <span className="font-bold text-smat-text">+ Seed WO</span> — สร้าง 8 Work Orders หลายสถานะ (Scheduled / In Service / Waiting Parts / Closed)</li>
+          <li>กด <span className="font-bold text-smat-text">+ Seed QT</span> — สร้าง 3 Quotations ใหม่สถานะ Pending รอ Inspector อนุมัติ</li>
+          <li>เข้าหน้า <span className="font-bold text-smat-text">/inspector</span> เพื่อตรวจสอบและอนุมัติ QT</li>
+          <li>เข้าหน้า <span className="font-bold text-smat-text">/service</span> เพื่อดูภาพรวม Service Center</li>
+        </ol>
       </div>
     </>
   );

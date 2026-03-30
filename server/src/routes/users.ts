@@ -21,8 +21,11 @@ const createUserSchema = z.object({
 // GET /api/users
 router.get('/', requireRole('admin'), async (_req: AuthRequest, res: Response) => {
   const { rows } = await pool.query(
-    `SELECT id, email, full_name, role, department, is_active, mfa_enabled, last_login_at, created_at
-     FROM users WHERE deleted_at IS NULL ORDER BY role, full_name`
+    `SELECT u.id, u.email, u.full_name, u.role, u.department, u.is_active, u.mfa_enabled, u.last_login_at, u.created_at,
+            sc.id AS service_center_id, sc.name_th AS service_center_name, sc.code AS service_center_code
+     FROM users u
+     LEFT JOIN service_centers sc ON sc.user_id = u.id AND sc.deleted_at IS NULL
+     WHERE u.deleted_at IS NULL ORDER BY u.role, u.full_name`
   );
   return sendSuccess(res, rows);
 });
@@ -46,9 +49,12 @@ router.post('/', requireRole('admin'), validate(createUserSchema), async (req: A
 });
 
 const editSchema = z.object({
-  fullName:   z.string().min(1).optional(),
-  department: z.string().optional(),
-  role:       z.enum(['cs_officer','inspector','service_center','payment','admin']).optional(),
+  fullName:        z.string().min(1).optional(),
+  email:           z.string().email().optional(),
+  department:      z.string().optional(),
+  role:            z.enum(['cs_officer','inspector','service_center','payment','admin']).optional(),
+  newPassword:     z.string().min(8).optional(),
+  serviceCenterId: z.string().uuid().nullable().optional(),
 });
 
 // PATCH /api/users/:id
@@ -62,17 +68,49 @@ router.patch('/:id', requireRole('admin'), validate(editSchema), async (req: Aut
   const sets: string[] = ['updated_at = NOW()'];
   const params: unknown[] = [];
   let idx = 1;
-  if (d.fullName   !== undefined) { sets.push(`full_name   = $${idx++}`); params.push(d.fullName); }
-  if (d.department !== undefined) { sets.push(`department  = $${idx++}`); params.push(d.department); }
-  if (d.role       !== undefined) { sets.push(`role        = $${idx++}`); params.push(d.role); }
+  if (d.fullName    !== undefined) { sets.push(`full_name   = $${idx++}`); params.push(d.fullName); }
+  if (d.email       !== undefined) { sets.push(`email       = $${idx++}`); params.push(d.email); }
+  if (d.department  !== undefined) { sets.push(`department  = $${idx++}`); params.push(d.department || null); }
+  if (d.role        !== undefined) { sets.push(`role        = $${idx++}`); params.push(d.role); }
+  if (d.newPassword !== undefined) { sets.push(`password_hash = $${idx++}`); params.push(await bcrypt.hash(d.newPassword, 12)); }
   params.push(req.params.id);
 
-  const { rows } = await pool.query(
-    `UPDATE users SET ${sets.join(', ')} WHERE id = $${idx} AND deleted_at IS NULL RETURNING id`,
-    params
-  );
-  if (!rows[0]) return sendError(res, 'User not found', 404);
-  await writeAudit(req, 'update', 'user', rows[0].id, 'แก้ไขข้อมูลผู้ใช้');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `UPDATE users SET ${sets.join(', ')} WHERE id = $${idx} AND deleted_at IS NULL RETURNING id`,
+      params
+    );
+    if (!rows[0]) { await client.query('ROLLBACK'); return sendError(res, 'User not found', 404); }
+
+    // Link / unlink service center
+    if (d.serviceCenterId !== undefined) {
+      if (d.serviceCenterId) {
+        // Unlink from any previous user, then link to this user
+        await client.query(`UPDATE service_centers SET user_id = NULL WHERE user_id = $1 AND id != $2`, [req.params.id, d.serviceCenterId]);
+        await client.query(`UPDATE service_centers SET user_id = $1, updated_at = NOW() WHERE id = $2`, [req.params.id, d.serviceCenterId]);
+      } else {
+        // Unlink: clear user_id for any service center owned by this user
+        await client.query(`UPDATE service_centers SET user_id = NULL, updated_at = NOW() WHERE user_id = $1`, [req.params.id]);
+      }
+    }
+
+    // Revoke tokens if password changed
+    if (d.newPassword !== undefined) {
+      await client.query(`UPDATE refresh_tokens SET revoked_at=NOW() WHERE user_id=$1 AND revoked_at IS NULL`, [req.params.id]);
+    }
+
+    await client.query('COMMIT');
+  } catch (err: unknown) {
+    await client.query('ROLLBACK');
+    if ((err as { code?: string }).code === '23505') return sendError(res, 'Email already exists', 409);
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  await writeAudit(req, 'update', 'user', String(req.params.id), 'แก้ไขข้อมูลผู้ใช้');
   return sendSuccess(res, { updated: true });
 });
 

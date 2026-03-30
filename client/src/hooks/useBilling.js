@@ -14,6 +14,14 @@ export function useBillingByWo(woId) {
         enabled: !!woId,
     });
 }
+export function useApprovedQtForBilling(woId) {
+    return useQuery({
+        queryKey: ['billing-approved-qt', woId],
+        queryFn: () => api.get('/billing/approved-qt', { params: { woId } }).then(r => r.data.data),
+        enabled: !!woId,
+        staleTime: 30000,
+    });
+}
 export function useCreateBilling() {
     const qc = useQueryClient();
     return useMutation({

@@ -14,6 +14,25 @@ import { sendPasswordResetEmail } from '../lib/mailer.js';
 import { env } from '../env.js';
 const router = Router();
 
+async function writeLoginLog(opts: {
+  email: string;
+  method: 'password' | 'google';
+  success: boolean;
+  errorMsg?: string;
+  userId?: string;
+  req: Request;
+}) {
+  const ip = (opts.req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim()
+    ?? opts.req.socket.remoteAddress
+    ?? null;
+  const ua = opts.req.headers['user-agent'] ?? null;
+  await pool.query(
+    `INSERT INTO login_logs (email, method, success, error_msg, user_id, ip_address, user_agent)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [opts.email, opts.method, opts.success, opts.errorMsg ?? null, opts.userId ?? null, ip, ua]
+  ).catch(() => {}); // never crash login flow due to logging
+}
+
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
@@ -60,7 +79,7 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
   const { email, password } = req.body as { email: string; password: string };
 
   const { rows } = await pool.query<{
-    id: string; email: string; password_hash: string;
+    id: string; email: string; password_hash: string | null;
     full_name: string; role: string; is_active: boolean;
   }>(
     `SELECT id, email, password_hash, full_name, role, is_active
@@ -71,12 +90,21 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
   const user = rows[0];
   if (!user || !user.is_active) {
     await checkAndIncrementFailure(email);
+    await writeLoginLog({ email, method: 'password', success: false, errorMsg: 'User not found or inactive', req });
     return sendError(res, 'Invalid credentials', 401);
+  }
+
+  // Google-only accounts have no password_hash — reject gracefully
+  if (!user.password_hash) {
+    await checkAndIncrementFailure(email);
+    await writeLoginLog({ email, method: 'password', success: false, errorMsg: 'Google-only account, no password set', userId: user.id, req });
+    return sendError(res, 'This account uses Google login. Please sign in with Google.', 401);
   }
 
   const valid = await bcrypt.compare(password, user.password_hash);
   if (!valid) {
     const blocked = await checkAndIncrementFailure(email);
+    await writeLoginLog({ email, method: 'password', success: false, errorMsg: 'Wrong password', userId: user.id, req });
     if (blocked) {
       return sendError(res, 'Too many failed attempts. Please wait 15 minutes.', 429);
     }
@@ -85,6 +113,7 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
 
   // Login success — clear failure counter
   await clearFailures(email);
+  await writeLoginLog({ email, method: 'password', success: true, userId: user.id, req });
 
   // Update last login
   await pool.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
@@ -264,12 +293,19 @@ router.post('/google/verify', validate(googleSchema), async (req: Request, res: 
     const resp = await fetch('https://www.googleapis.com/oauth2/v1/userinfo?alt=json', {
       headers: { Authorization: `Bearer ${access_token}` },
     });
-    if (!resp.ok) return sendError(res, 'Invalid Google token', 401);
+    if (!resp.ok) {
+      await writeLoginLog({ email: '(google)', method: 'google', success: false, errorMsg: `Google userinfo returned ${resp.status}`, req });
+      return sendError(res, 'Invalid Google token', 401);
+    }
     const info = await resp.json() as { id?: string; email?: string };
-    if (!info.email || !info.id) return sendError(res, 'Invalid Google token payload', 401);
+    if (!info.email || !info.id) {
+      await writeLoginLog({ email: '(google)', method: 'google', success: false, errorMsg: 'Missing id or email in Google payload', req });
+      return sendError(res, 'Invalid Google token payload', 401);
+    }
     googleSub   = info.id;
     googleEmail = info.email;
-  } catch {
+  } catch (err) {
+    await writeLoginLog({ email: '(google)', method: 'google', success: false, errorMsg: String(err), req });
     return sendError(res, 'Invalid Google token', 401);
   }
 
@@ -281,8 +317,14 @@ router.post('/google/verify', validate(googleSchema), async (req: Request, res: 
   );
 
   const user = rows[0];
-  if (!user) return sendError(res, 'No account found for this Google account. Please contact Admin.', 403);
-  if (!user.is_active) return sendError(res, 'Account is disabled', 403);
+  if (!user) {
+    await writeLoginLog({ email: googleEmail, method: 'google', success: false, errorMsg: 'No matching account in DB', req });
+    return sendError(res, 'No account found for this Google account. Please contact Admin.', 403);
+  }
+  if (!user.is_active) {
+    await writeLoginLog({ email: googleEmail, method: 'google', success: false, errorMsg: 'Account is disabled', userId: user.id, req });
+    return sendError(res, 'Account is disabled', 403);
+  }
 
   // Link google_id on first Google login
   await pool.query(
@@ -303,6 +345,8 @@ router.post('/google/verify', validate(googleSchema), async (req: Request, res: 
   );
 
   res.cookie('smat_rt', rawRefresh, COOKIE_OPTS);
+
+  await writeLoginLog({ email: user.email, method: 'google', success: true, userId: user.id, req });
 
   return sendSuccess(res, {
     accessToken,

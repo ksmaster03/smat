@@ -7,7 +7,9 @@ export function CsDashboard() {
   const { data: badges } = useBadges();
 
   const navItems: NavItem[] = [
-    { id: 'c-sf-inbox', icon: '📥', label: 'WO จาก Salesforce',     path: '/cs/inbox',    badge: badges?.wo_inbox },
+    { id: 'c-create',   icon: '➕', label: 'สร้าง WO ใหม่',          path: '/cs/create' },
+    { id: 'c-sf-inbox', icon: '📥', label: 'รายการ WO ทั้งหมด',      path: '/cs/inbox',    badge: badges?.wo_inbox },
+    { id: 'c-kanban',   icon: '📌', label: 'Kanban Board',           path: '/cs/kanban' },
     { id: 'c-track',    icon: '📍', label: 'ตรวจสอบสถานะใบงาน',     path: '/cs/track' },
     { id: 'c-loaner',   icon: '🚗', label: 'รถสำรอง (Loaner)',       path: '/cs/loaner' },
     { id: 'c-messages', icon: '💬', label: 'ข้อความ / Chat',          path: '/cs/messages', badge: badges?.unread_messages },

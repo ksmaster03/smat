@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 import { Card, CardHeader, CardBody } from '../../components/ui/Card.js';
+import { WoSearchBox } from '../../components/shared/WoSearchBox.js';
 
 const schema = z.object({
   workOrderId:     z.string().uuid('กรุณาระบุ WO'),
@@ -34,7 +35,7 @@ export function WaitingPartsForm() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['waiting-parts'] }),
   });
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { waitingSince: new Date().toISOString().split('T')[0] },
   });
@@ -54,9 +55,12 @@ export function WaitingPartsForm() {
           <CardBody>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               <div>
-                <label className="block text-[11px] font-bold text-smat-text3 uppercase tracking-wider mb-1.5">WO ID</label>
-                <input {...register('workOrderId')} placeholder="UUID ของ Work Order"
-                  className="w-full border border-smat-border2 rounded-[8px] px-3 py-2 text-[12px] font-mono outline-none focus:border-smat-green" />
+                <label className="block text-[11px] font-bold text-smat-text3 uppercase tracking-wider mb-1.5">Work Order</label>
+                <WoSearchBox
+                  value={watch('workOrderId') ?? ''}
+                  onChange={(id) => setValue('workOrderId', id, { shouldValidate: true })}
+                  placeholder="🔍  ค้นหา WO, ทะเบียน, ลูกค้า..."
+                />
                 {errors.workOrderId && <p className="text-[11px] text-smat-red mt-1">{errors.workOrderId.message}</p>}
               </div>
               <div>

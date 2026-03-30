@@ -43,10 +43,23 @@ export function useChat(woId: string | undefined) {
   const [connected, setConnected] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Load history from REST
+  // Load history from REST — normalise snake_case keys from DB to camelCase
   const { data: history, isLoading } = useQuery({
     queryKey: ['messages', woId],
-    queryFn: () => api.get(`/messages/${woId}`).then((r) => r.data.data as ChatMessage[]),
+    queryFn: () => api.get(`/messages/${woId}`).then((r) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (r.data.data as any[]).map((m): ChatMessage => ({
+        id:         m.id,
+        roomId:     m.room_id     ?? m.roomId     ?? '',
+        woId:       m.wo_id      ?? m.woId       ?? woId ?? '',
+        senderId:   m.sender_id  ?? m.senderId   ?? '',
+        senderName: m.sender_name ?? m.senderName ?? '',
+        senderRole: m.sender_role ?? m.senderRole ?? '',
+        body:       m.body,
+        msgType:    m.msg_type   ?? m.msgType    ?? 'text',
+        createdAt:  m.created_at ?? m.createdAt  ?? new Date().toISOString(),
+      }))
+    ),
     enabled: !!woId,
   });
 

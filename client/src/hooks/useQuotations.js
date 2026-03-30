@@ -22,7 +22,26 @@ export function useSubmitQuotation() {
         onSuccess: (_data, vars) => {
             qc.invalidateQueries({ queryKey: ['quotations', vars.workOrderId] });
             qc.invalidateQueries({ queryKey: ['work-orders'] });
+            qc.invalidateQueries({ queryKey: ['badges'] });
         },
+    });
+}
+export function useSubmitUrgentQuotation() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (payload) => api.post('/quotations/urgent', payload).then(r => r.data.data),
+        onSuccess: () => {
+            qc.invalidateQueries({ queryKey: ['work-orders'] });
+            qc.invalidateQueries({ queryKey: ['quotations'] });
+            qc.invalidateQueries({ queryKey: ['badges'] });
+        },
+    });
+}
+export function useInspectorHistory(params) {
+    return useQuery({
+        queryKey: ['quotations', 'history', params],
+        queryFn: () => api.get('/quotations/history', { params }).then(r => r.data.data),
+        staleTime: 30000,
     });
 }
 export function useRejectStats() {
@@ -39,6 +58,32 @@ export function useReviewQuotation() {
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ['quotations'] });
             qc.invalidateQueries({ queryKey: ['work-orders'] });
+        },
+    });
+}
+export function usePlateHistory(plate, excludeId) {
+    return useQuery({
+        queryKey: ['quotations', 'plate-history', plate, excludeId],
+        queryFn: () => api.get('/quotations/plate-history', { params: { plate, excludeId } })
+            .then(r => r.data.data),
+        enabled: !!plate,
+        staleTime: 60000,
+    });
+}
+export function useQuotationDetail(id) {
+    return useQuery({
+        queryKey: ['quotation-detail', id],
+        queryFn: () => api.get(`/quotations/${id}`).then(r => r.data.data),
+        enabled: !!id,
+    });
+}
+export function useSeedDemo() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: () => api.post('/quotations/seed-demo').then(r => r.data.data),
+        onSuccess: () => {
+            qc.invalidateQueries({ queryKey: ['quotations'] });
+            qc.invalidateQueries({ queryKey: ['badges'] });
         },
     });
 }

@@ -31,3 +31,30 @@ export function useCreateWorkOrder() {
         onSuccess: () => qc.invalidateQueries({ queryKey: ['work-orders'] }),
     });
 }
+export function useUpdateWorkOrder() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, ...payload }) => api.patch(`/work-orders/${id}`, payload).then(r => r.data.data),
+        onSuccess: (_data, vars) => {
+            qc.invalidateQueries({ queryKey: ['work-orders'] });
+            qc.invalidateQueries({ queryKey: ['work-orders', vars.id] });
+        },
+    });
+}
+export function useInServiceWos() {
+    return useQuery({
+        queryKey: ['work-orders', { status: 'In Service', limit: 100 }],
+        queryFn: () => api.get('/work-orders', { params: { status: 'In Service', limit: 100 } })
+            .then(r => r.data.data),
+        staleTime: 30000,
+        refetchInterval: 60000,
+    });
+}
+export function useWoTimeline(id) {
+    return useQuery({
+        queryKey: ['wo-timeline', id],
+        queryFn: () => api.get(`/work-orders/${id}/timeline`).then(r => r.data.data),
+        enabled: !!id,
+        staleTime: 30000,
+    });
+}
