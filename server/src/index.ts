@@ -40,6 +40,9 @@ const logger = pino({ level: env.NODE_ENV === 'production' ? 'info' : 'debug' })
 const app = express();
 const httpServer = createServer(app);
 
+// Trust Cloudflare / reverse proxy — required for rate-limit X-Forwarded-For
+app.set('trust proxy', 1);
+
 initSocket(httpServer, env.CLIENT_URL);
 
 // Security middleware — applied before all routes
