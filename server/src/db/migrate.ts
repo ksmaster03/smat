@@ -8,7 +8,10 @@ import { env } from '../env.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 async function migrate() {
-  const client = new pg.Client({ connectionString: env.DATABASE_URL });
+  const sslConfig = env.DATABASE_URL.includes('rds.amazonaws.com')
+    ? { rejectUnauthorized: false }
+    : undefined;
+  const client = new pg.Client({ connectionString: env.DATABASE_URL, ssl: sslConfig });
   await client.connect();
 
   await client.query(`
