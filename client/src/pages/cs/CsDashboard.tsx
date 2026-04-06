@@ -7,13 +7,13 @@ export function CsDashboard() {
   const { data: badges } = useBadges();
 
   const navItems: NavItem[] = [
-    { id: 'c-create',   icon: '➕', label: 'สร้าง WO ใหม่',          path: '/cs/create' },
-    { id: 'c-sf-inbox', icon: '📥', label: 'รายการ WO ทั้งหมด',      path: '/cs/inbox',    badge: badges?.wo_inbox },
-    { id: 'c-kanban',   icon: '📌', label: 'Kanban Board',           path: '/cs/kanban' },
-    { id: 'c-track',    icon: '📍', label: 'ตรวจสอบสถานะใบงาน',     path: '/cs/track' },
-    { id: 'c-loaner',   icon: '🚗', label: 'รถสำรอง (Loaner)',       path: '/cs/loaner' },
-    { id: 'c-messages', icon: '💬', label: 'ข้อความ / Chat',          path: '/cs/messages', badge: badges?.unread_messages },
-    { id: 'c-history',  icon: '📋', label: 'ประวัติใบงาน',           path: '/cs/history' },
+    { id: 'c-create',   icon: 'add', label: 'สร้าง WO ใหม่',          path: '/cs/create' },
+    { id: 'c-sf-inbox', icon: 'inbox', label: 'รายการ WO ทั้งหมด',      path: '/cs/inbox',    badge: badges?.wo_inbox },
+    { id: 'c-kanban',   icon: 'push_pin', label: 'Kanban Board',           path: '/cs/kanban' },
+    { id: 'c-track',    icon: 'location_on', label: 'ตรวจสอบสถานะใบงาน',     path: '/cs/track' },
+    { id: 'c-loaner',   icon: 'directions_car', label: 'รถสำรอง (Loaner)',       path: '/cs/loaner' },
+    { id: 'c-messages', icon: 'chat', label: 'ข้อความ / Chat',          path: '/cs/messages', badge: badges?.unread_messages },
+    { id: 'c-history',  icon: 'assignment', label: 'ประวัติใบงาน',           path: '/cs/history' },
   ];
 
   return (

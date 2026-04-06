@@ -27,17 +27,32 @@ export default {
         },
       },
       fontFamily: {
-        sans:  ['Sarabun', 'sans-serif'],
-        mono:  ['"IBM Plex Mono"', 'monospace'],
-        display: ['Prompt', 'sans-serif'],
+        sans:    ['"Noto Sans Thai"', 'sans-serif'],
+        mono:    ['"JetBrains Mono"', 'monospace'],
+        display: ['Kanit', 'sans-serif'],
       },
       borderRadius: {
         smat: '12px',
         'smat-sm': '8px',
       },
       boxShadow: {
-        smat:    '0 1px 4px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.04)',
+        smat:     '0 1px 4px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.04)',
         'smat-md':'0 2px 8px rgba(0,0,0,0.08), 0 8px 32px rgba(0,0,0,0.06)',
+        'smat-lg':'0 4px 16px rgba(0,0,0,0.12), 0 16px 48px rgba(0,0,0,0.08)',
+      },
+      keyframes: {
+        'fade-in': {
+          '0%':   { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'slide-up': {
+          '0%':   { opacity: '0', transform: 'translateY(20px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
+      animation: {
+        'fade-in':  'fade-in 0.2s ease-out',
+        'slide-up': 'slide-up 0.25s ease-out',
       },
     },
   },

@@ -8,11 +8,11 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
 
 const navItems: NavItem[] = [
-  { id: 'm-dash',         icon: '📡', label: 'Sync Status',      path: '/monitor' },
-  { id: 'm-payment',      icon: '💳', label: 'Payment Flagging',  path: '/monitor/payment' },
-  { id: 'm-integrations', icon: '🔗', label: 'Integration Hub',   path: '/monitor/integrations' },
-  { id: 'm-reports',      icon: '📊', label: 'รายงาน',           path: '/monitor/reports' },
-  { id: 'm-audit',        icon: '📜', label: 'Audit Log',         path: '/monitor/audit' },
+  { id: 'm-dash',         icon: 'cell_tower', label: 'Sync Status',      path: '/monitor' },
+  { id: 'm-payment',      icon: 'credit_card', label: 'Payment Flagging',  path: '/monitor/payment' },
+  { id: 'm-integrations', icon: 'hub', label: 'Integration Hub',   path: '/monitor/integrations' },
+  { id: 'm-reports',      icon: 'bar_chart', label: 'รายงาน',           path: '/monitor/reports' },
+  { id: 'm-audit',        icon: 'history', label: 'Audit Log',         path: '/monitor/audit' },
 ];
 
 export function MonitorDashboard() {
@@ -87,12 +87,12 @@ function MonitorOverview() {
           <div className="overflow-x-auto">
           <div className="flex items-center justify-between min-w-[520px]">
             {[
-              { label: 'Salesforce',        icon: '☁️', color: 'bg-blue-100 text-smat-blue' },
-              { label: 'CS / Scheduled',    icon: '📋', color: 'bg-smat-bg text-smat-text2' },
-              { label: 'In Service',        icon: '🔧', color: 'bg-smat-teal-lt text-smat-teal' },
-              { label: 'Pending Payment',   icon: '💳', color: 'bg-smat-orange-lt text-smat-orange' },
-              { label: 'Finished',          icon: '✅', color: 'bg-smat-green-lt text-smat-green' },
-              { label: 'Closed (SAP)',      icon: '🗄️', color: 'bg-smat-bg text-smat-text3' },
+              { label: 'Salesforce',        icon: 'cloud', color: 'bg-blue-100 text-smat-blue' },
+              { label: 'CS / Scheduled',    icon: 'assignment', color: 'bg-smat-bg text-smat-text2' },
+              { label: 'In Service',        icon: 'build', color: 'bg-smat-teal-lt text-smat-teal' },
+              { label: 'Pending Payment',   icon: 'credit_card', color: 'bg-smat-orange-lt text-smat-orange' },
+              { label: 'Finished',          icon: 'check_circle', color: 'bg-smat-green-lt text-smat-green' },
+              { label: 'Closed (SAP)',      icon: 'database', color: 'bg-smat-bg text-smat-text3' },
             ].map((step, i, arr) => (
               <div key={step.label} className="flex items-center flex-1">
                 <div className={`flex-1 text-center p-3 rounded-[8px] ${step.color}`}>

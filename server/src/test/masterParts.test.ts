@@ -171,4 +171,158 @@ describe('PATCH /api/master-parts/:id', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('admin can update all fields: nameTh, brand, partType, unit', async () => {
+    if (!createdPartId) return;
+
+    const res = await request(app)
+      .patch(`/api/master-parts/${createdPartId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ nameTh: 'ผ้าเบรคอัปเดต', brand: 'All', partType: 'Aftermarket', unit: 'ชิ้น' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.updated).toBe(true);
+  });
+
+  it('returns 409 on duplicate code in update', async () => {
+    // Create a second part to collide with
+    const code2 = `TEST-PART2-${Date.now()}`;
+    const createRes = await request(app)
+      .post('/api/master-parts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: code2, nameTh: 'ชิ้นส่วนสอง', priceMax: 500 });
+    const part2Id = createRes.body.data?.id;
+    if (!part2Id || !createdPartId) return;
+
+    // Try to update part2 code to the same as part1
+    const res = await request(app)
+      .patch(`/api/master-parts/${part2Id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: uniqueCode }); // uniqueCode belongs to createdPartId
+
+    expect(res.status).toBe(409);
+  });
+});
+
+/* ── GET /api/master-parts/import-candidates ────────────── */
+describe('GET /api/master-parts/import-candidates', () => {
+  it('admin gets a list of import candidates', async () => {
+    const res = await request(app)
+      .get('/api/master-parts/import-candidates')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(Array.isArray(res.body.data)).toBe(true);
+  });
+
+  it('each candidate has required shape', async () => {
+    const res = await request(app)
+      .get('/api/master-parts/import-candidates')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    if (res.body.data.length > 0) {
+      const item = res.body.data[0];
+      expect(item).toHaveProperty('description');
+      expect(item).toHaveProperty('avgPrice');
+      expect(item).toHaveProperty('timesSeen');
+      expect(item).toHaveProperty('conflict');
+    }
+  });
+
+  it('non-admin gets 403', async () => {
+    const res = await request(app)
+      .get('/api/master-parts/import-candidates')
+      .set('Authorization', `Bearer ${csToken}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('unauthenticated gets 401', async () => {
+    const res = await request(app)
+      .get('/api/master-parts/import-candidates');
+
+    expect(res.status).toBe(401);
+  });
+});
+
+/* ── POST /api/master-parts/bulk-import ─────────────────── */
+describe('POST /api/master-parts/bulk-import', () => {
+  it('admin can add new parts via bulk import', async () => {
+    const res = await request(app)
+      .post('/api/master-parts/bulk-import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        items: [
+          { description: `บัลก์-ทดสอบ-${Date.now()}`, price: 1500, unit: 'ชุด', partType: 'OEM', action: 'add' },
+          { description: `บัลก์-ข้าม-${Date.now()}`,  price: 800,  partType: 'Labor', action: 'skip' },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.added).toBe(1);
+    expect(res.body.data.skipped).toBe(1);
+    expect(res.body.data.overwritten).toBe(0);
+  });
+
+  it('overwrite action updates price of existing part', async () => {
+    if (!createdPartId) return;
+
+    const res = await request(app)
+      .post('/api/master-parts/bulk-import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        items: [
+          { description: 'ผ้าเบรคทดสอบ', price: 999, partType: 'OEM', action: 'overwrite', existingId: createdPartId },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.overwritten).toBe(1);
+  });
+
+  it('returns 400 when overwrite action has no existingId', async () => {
+    const res = await request(app)
+      .post('/api/master-parts/bulk-import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        items: [
+          { description: 'ชิ้นส่วนทดสอบ', price: 500, partType: 'OEM', action: 'overwrite' },
+          // missing existingId
+        ],
+      });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 400 on invalid partType', async () => {
+    const res = await request(app)
+      .post('/api/master-parts/bulk-import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        items: [{ description: 'ของเถื่อน', price: 100, partType: 'Fake', action: 'add' }],
+      });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('non-admin gets 403', async () => {
+    const res = await request(app)
+      .post('/api/master-parts/bulk-import')
+      .set('Authorization', `Bearer ${csToken}`)
+      .send({ items: [{ description: 'X', price: 1, action: 'skip' }] });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('empty items array returns 0 counts', async () => {
+    const res = await request(app)
+      .post('/api/master-parts/bulk-import')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ items: [] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ added: 0, overwritten: 0, skipped: 0 });
+  });
 });

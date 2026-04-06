@@ -201,3 +201,123 @@ describe('PATCH /api/users/:id/reset-password', () => {
     expect(res.status).toBe(400);
   });
 });
+
+/* ── New PATCH /api/users/:id fields (email, password, SC) ── */
+describe('PATCH /api/users/:id — extended fields', () => {
+  it('admin can update user email', async () => {
+    if (!createdUserId) return;
+    const newEmail = `updated-${Date.now()}@smat.co.th`;
+
+    const res = await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ email: newEmail });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.updated).toBe(true);
+  });
+
+  it('returns 409 when updating email to one that already exists', async () => {
+    if (!createdUserId) return;
+
+    const res = await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ email: 'admin@smat.co.th' }); // already taken
+
+    expect(res.status).toBe(409);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('admin can change user password via PATCH (newPassword field)', async () => {
+    if (!createdUserId) return;
+
+    const res = await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ newPassword: 'NewSecure@789' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.updated).toBe(true);
+  });
+
+  it('rejects newPassword shorter than 8 chars', async () => {
+    if (!createdUserId) return;
+
+    const res = await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ newPassword: 'short' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 400 on invalid email format in update', async () => {
+    if (!createdUserId) return;
+
+    const res = await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ email: 'not-valid-email' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('admin cannot change their own role', async () => {
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const adminId = meRes.body.data.id;
+
+    const res = await request(app)
+      .patch(`/api/users/${adminId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ role: 'cs_officer' });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('GET /api/users response includes service_center_id field', async () => {
+    const res = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+    const user = res.body.data[0];
+    expect(user).toHaveProperty('service_center_id');
+    expect(user).toHaveProperty('service_center_name');
+    expect(user).toHaveProperty('service_center_code');
+  });
+
+  it('admin can link a service center to a service_center role user', async () => {
+    if (!createdUserId) return;
+
+    // First change user to service_center role
+    await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ role: 'service_center' });
+
+    // Get a service center id
+    const scRes = await request(app)
+      .get('/api/service-centers')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const sc = scRes.body.data[0];
+    if (!sc) return; // no service centers seeded
+
+    const res = await request(app)
+      .patch(`/api/users/${createdUserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ serviceCenterId: sc.id });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.updated).toBe(true);
+
+    // Verify user now shows linked SC
+    const listRes = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const updated = listRes.body.data.find((u: { id: string }) => u.id === createdUserId);
+    expect(updated?.service_center_id).toBe(sc.id);
+  });
+});

@@ -17,13 +17,14 @@ export function InspectorDashboard() {
   const { data: badges } = useBadges();
 
   const navItems: NavItem[] = [
-    { id: 'i-queue',     icon: '📋', label: 'คิวรออนุมัติ',         path: '/inspector',                  badge: badges?.pending_review },
-    { id: 'i-inservice', icon: '🔧', label: 'กำลังซ่อม',            path: '/inspector/in-service' },
-    { id: 'i-waiting',   icon: '⏳', label: 'รออะไหล่',             path: '/inspector/parts-waiting' },
-    { id: 'i-retro',     icon: '🔁', label: 'อนุมัติย้อนหลัง',      path: '/inspector/retroactive' },
-    { id: 'i-analytics', icon: '📊', label: 'วิเคราะห์การปฏิเสธ',   path: '/inspector/reject-analytics' },
-    { id: 'i-history',   icon: '🗂️', label: 'ประวัติการอนุมัติ',    path: '/inspector/history' },
-    { id: 'i-messages',  icon: '💬', label: 'ข้อความ / Chat',        path: '/inspector/messages',         badge: badges?.unread_messages },
+    { id: 'i-queue',     icon: 'assignment', label: 'คิวรออนุมัติ',         path: '/inspector',                  badge: badges?.pending_review },
+    { id: 'i-inservice', icon: 'build', label: 'กำลังซ่อม',            path: '/inspector/in-service' },
+    { id: 'i-waiting',   icon: 'hourglass_empty', label: 'รออะไหล่',             path: '/inspector/parts-waiting' },
+    { id: 'i-retro',     icon: 'replay', label: 'อนุมัติย้อนหลัง',      path: '/inspector/retroactive' },
+    { id: 'i-analytics', icon: 'bar_chart', label: 'วิเคราะห์การปฏิเสธ',   path: '/inspector/reject-analytics' },
+    { id: 'i-history',   icon: 'folder_open', label: 'ประวัติการอนุมัติ',    path: '/inspector/history' },
+    { id: 'i-messages',  icon: 'chat', label: 'ข้อความ / Chat',        path: '/inspector/messages',         badge: badges?.unread_messages },
+    { id: 'i-sc-accounts', icon: 'manage_accounts', label: 'จัดการบัญชี SC',      path: '/inspector/sc-accounts' },
   ];
 
   return (

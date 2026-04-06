@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
+import { Icon } from '../components/ui/Icon.js';
 
 /* ─────────────────────────────────────────────────────────
    SMAT brand tokens (matched from smauto.co.th)
@@ -34,12 +35,12 @@ const T = {
     section_feat: 'ฟีเจอร์หลักของระบบ',
     section_feat_sub: 'ออกแบบมาเพื่อเครือข่ายศูนย์บริการยานยนต์ระดับองค์กร',
     features: [
-      { icon: '📋', title: 'จัดการใบสั่งงาน', desc: 'สร้าง ติดตาม และอัปเดต Work Order แบบ Real-time พร้อม Timeline ทุกขั้นตอน' },
-      { icon: '🔍', title: 'อนุมัติใบเสนอราคา', desc: 'ตรวจสอบ QT พร้อม Digital Stamp, e-Signature และการอนุมัติบางส่วน' },
-      { icon: '🏭', title: 'พอร์ทัลศูนย์บริการ', desc: 'ส่ง QT อัปโหลดเอกสาร และติดตามสถานะงานผ่านพอร์ทัลเฉพาะ' },
-      { icon: '💬', title: 'แชทแบบ Real-time', desc: 'ระบบสื่อสารในบริบทงานแต่ละใบ ระหว่าง CS, Inspector และศูนย์บริการ' },
-      { icon: '📊', title: 'รายงานและวิเคราะห์', desc: 'แดชบอร์ด ROI, อัตราอนุมัติ, แนวโน้มราคาอะไหล่ และรายงานผู้บริหาร' },
-      { icon: '🔒', title: 'ความปลอดภัยระดับองค์กร', desc: 'MFA/TOTP, JWT Refresh Token, สิทธิ์ตามบทบาท และ Audit Log ครบถ้วน' },
+      { icon: 'assignment', title: 'จัดการใบสั่งงาน', desc: 'สร้าง ติดตาม และอัปเดต Work Order แบบ Real-time พร้อม Timeline ทุกขั้นตอน' },
+      { icon: 'verified', title: 'อนุมัติใบเสนอราคา', desc: 'ตรวจสอบ QT พร้อม Digital Stamp, e-Signature และการอนุมัติบางส่วน' },
+      { icon: 'business_center', title: 'พอร์ทัลศูนย์บริการ', desc: 'ส่ง QT อัปโหลดเอกสาร และติดตามสถานะงานผ่านพอร์ทัลเฉพาะ' },
+      { icon: 'chat', title: 'แชทแบบ Real-time', desc: 'ระบบสื่อสารในบริบทงานแต่ละใบ ระหว่าง CS, Inspector และศูนย์บริการ' },
+      { icon: 'bar_chart', title: 'รายงานและวิเคราะห์', desc: 'แดชบอร์ด ROI, อัตราอนุมัติ, แนวโน้มราคาอะไหล่ และรายงานผู้บริหาร' },
+      { icon: 'shield', title: 'ความปลอดภัยระดับองค์กร', desc: 'MFA/TOTP, JWT Refresh Token, สิทธิ์ตามบทบาท และ Audit Log ครบถ้วน' },
     ],
     how_title: 'ขั้นตอนการสมัครสำหรับศูนย์บริการ',
     how_steps: [
@@ -49,12 +50,12 @@ const T = {
     ],
     workflow_title: 'กระบวนการทำงาน',
     workflow: [
-      { icon: '🚗', label: 'รับรถเข้า', sub: 'CS เปิด WO' },
-      { icon: '📝', label: 'ส่ง QT', sub: 'ศูนย์บริการ' },
-      { icon: '🔍', label: 'ตรวจสอบ', sub: 'Inspector' },
-      { icon: '✅', label: 'อนุมัติ', sub: 'Digital Stamp' },
-      { icon: '🔧', label: 'ซ่อม', sub: 'อัปเดตสถานะ' },
-      { icon: '💳', label: 'วางบิล', sub: 'ปิดงาน' },
+      { icon: 'directions_car', label: 'รับรถเข้า', sub: 'CS เปิด WO' },
+      { icon: 'upload_file', label: 'ส่ง QT', sub: 'ศูนย์บริการ' },
+      { icon: 'manage_search', label: 'ตรวจสอบ', sub: 'Inspector' },
+      { icon: 'check_circle', label: 'อนุมัติ', sub: 'Digital Stamp' },
+      { icon: 'build', label: 'ซ่อม', sub: 'อัปเดตสถานะ' },
+      { icon: 'receipt_long', label: 'วางบิล', sub: 'ปิดงาน' },
     ],
     form_title: 'สมัครใช้งานสำหรับศูนย์บริการ',
     form_sub: 'กรอกข้อมูลด้านล่าง ทีมงาน SMAT จะติดต่อกลับภายใน 1–2 วันทำการ',
@@ -91,12 +92,12 @@ const T = {
     section_feat: 'Platform Features',
     section_feat_sub: 'Designed for enterprise-grade automotive service networks',
     features: [
-      { icon: '📋', title: 'Work Order Management', desc: 'Create, track and update work orders in real time with full status timelines.' },
-      { icon: '🔍', title: 'QT Approval', desc: 'Digital QT review with stamp, e-signature and partial approval per line item.' },
-      { icon: '🏭', title: 'Service Center Portal', desc: 'Dedicated portal to submit quotations, upload documents and track jobs.' },
-      { icon: '💬', title: 'Real-time Chat', desc: 'In-context messaging per work order between CS, inspectors and service centers.' },
-      { icon: '📊', title: 'Analytics & Reports', desc: 'ROI dashboard, approval rates, parts pricing trends and exportable reports.' },
-      { icon: '🔒', title: 'Enterprise Security', desc: 'MFA/TOTP, JWT refresh tokens, role-based access and full audit logs.' },
+      { icon: 'assignment', title: 'Work Order Management', desc: 'Create, track and update work orders in real time with full status timelines.' },
+      { icon: 'verified', title: 'QT Approval', desc: 'Digital QT review with stamp, e-signature and partial approval per line item.' },
+      { icon: 'business_center', title: 'Service Center Portal', desc: 'Dedicated portal to submit quotations, upload documents and track jobs.' },
+      { icon: 'chat', title: 'Real-time Chat', desc: 'In-context messaging per work order between CS, inspectors and service centers.' },
+      { icon: 'bar_chart', title: 'Analytics & Reports', desc: 'ROI dashboard, approval rates, parts pricing trends and exportable reports.' },
+      { icon: 'shield', title: 'Enterprise Security', desc: 'MFA/TOTP, JWT refresh tokens, role-based access and full audit logs.' },
     ],
     how_title: 'How to Register as a Service Center',
     how_steps: [
@@ -106,12 +107,12 @@ const T = {
     ],
     workflow_title: 'Workflow Overview',
     workflow: [
-      { icon: '🚗', label: 'Vehicle In', sub: 'CS opens WO' },
-      { icon: '📝', label: 'Submit QT', sub: 'Service Center' },
-      { icon: '🔍', label: 'Review', sub: 'Inspector' },
-      { icon: '✅', label: 'Approved', sub: 'Digital Stamp' },
-      { icon: '🔧', label: 'Repair', sub: 'Status Updates' },
-      { icon: '💳', label: 'Billing', sub: 'Close Job' },
+      { icon: 'directions_car', label: 'Vehicle In', sub: 'CS opens WO' },
+      { icon: 'upload_file', label: 'Submit QT', sub: 'Service Center' },
+      { icon: 'manage_search', label: 'Review', sub: 'Inspector' },
+      { icon: 'check_circle', label: 'Approved', sub: 'Digital Stamp' },
+      { icon: 'build', label: 'Repair', sub: 'Status Updates' },
+      { icon: 'receipt_long', label: 'Billing', sub: 'Close Job' },
     ],
     form_title: 'Register Your Service Center',
     form_sub: 'Fill in the form below. Our SMAT team will contact you within 1–2 business days.',
@@ -314,7 +315,9 @@ export function LandingPage() {
                 {/* Blue accent top bar */}
                 <div style={{ backgroundColor: BRAND.primary }}
                   className="absolute top-0 left-0 right-0 h-1 rounded-t-2xl opacity-0 group-hover:opacity-100 transition-all" />
-                <div className="text-3xl mb-4">{f.icon}</div>
+                <div className="mb-4 w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: BRAND.primary + '18' }}>
+                  <Icon name={f.icon} size={22} fill={1} style={{ color: BRAND.primary }} />
+                </div>
                 <h3 className="font-bold text-[15px] mb-2" style={{ color: BRAND.text }}>{f.title}</h3>
                 <p className="text-gray-500 text-[13px] leading-relaxed">{f.desc}</p>
               </div>
@@ -335,8 +338,8 @@ export function LandingPage() {
               <div key={i} className="flex flex-1 flex-col sm:flex-row items-center">
                 <div className="flex flex-col items-center text-center px-4 flex-shrink-0">
                   <div style={{ backgroundColor: BRAND.primary }}
-                    className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl shadow-md mb-3">
-                    {step.icon}
+                    className="w-16 h-16 rounded-2xl flex items-center justify-center shadow-md mb-3">
+                    <Icon name={step.icon} size={28} fill={1} className="text-white" />
                   </div>
                   <p className="font-bold text-[13px]" style={{ color: BRAND.text }}>{step.label}</p>
                   <p className="text-[11px] text-gray-400">{step.sub}</p>

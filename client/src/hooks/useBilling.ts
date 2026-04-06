@@ -89,6 +89,69 @@ export function useCreateBilling() {
   });
 }
 
+// ── Draft hooks ───────────────────────────────────────────────────────────────
+
+export interface BillingDraftItem {
+  id: string;
+  invoice_number: string;
+  doc_status: string;
+  total_incl_vat: number;
+  billing_date: string;
+  work_order_id: string;
+  updated_at: string;
+  notes: string | null;
+  wo_number: string;
+  plate: string;
+  customer_name: string;
+}
+
+export function useMyBillingDrafts() {
+  return useQuery({
+    queryKey: ['billing-drafts'],
+    queryFn: () => api.get('/billing/my-drafts').then(r => r.data.data as BillingDraftItem[]),
+    staleTime: 15_000,
+  });
+}
+
+export function useSaveBillingDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      workOrderId: string;
+      billingDate: string;
+      amountExclVat: number;
+      vatAmount: number;
+      totalInclVat: number;
+      billoneRef?: string;
+      notes?: string;
+      qtId?: string;
+      invoiceItems?: { description: string; quantity: number; unitPrice: number; totalPrice: number }[];
+      documentUrl?: string;
+    }) => api.post('/billing/draft', payload).then(r => r.data.data as { id: string; invoiceNumber: string }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['billing-drafts'] }),
+  });
+}
+
+export function useSubmitBillingDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/billing/${id}/submit`).then(r => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['billing-drafts'] });
+      qc.invalidateQueries({ queryKey: ['billing'] });
+      qc.invalidateQueries({ queryKey: ['work-orders'] });
+    },
+  });
+}
+
+export function useDeleteBillingDraft() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/billing/${id}/draft`).then(r => r.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['billing-drafts'] }),
+  });
+}
+
 export function useMarkPaid() {
   const qc = useQueryClient();
   return useMutation({

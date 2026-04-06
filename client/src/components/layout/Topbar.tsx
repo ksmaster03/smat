@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { useAuthStore } from '../../stores/auth.js';
 import { useLogout } from '../../hooks/useAuth.js';
+import { roleLabel } from '../../lib/labels.js';
 import { useMarkNotificationRead, useMarkAllRead } from '../../hooks/useNotifications.js';
 import { useNotificationStore } from '../../stores/notifications.js';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useUiStore } from '../../stores/ui.js';
 import { MfaModal } from '../shared/MfaModal.js';
+import { Icon } from '../ui/Icon.js';
 
 const systems = [
   { key: 'cs',        label: 'Customer Service', dot: 'bg-smat-blue',   active: 'bg-smat-blue-lt text-smat-blue border-smat-blue',   roles: ['cs_officer','admin'] },
@@ -16,14 +18,14 @@ const systems = [
 ];
 
 const EVENT_ICONS: Record<string, string> = {
-  emergency:      '🚨',
-  wo_created:     '📋',
-  qt_submitted:   '📤',
-  qt_approved:    '✅',
-  qt_rejected:    '❌',
-  status_changed: '🔄',
-  waiting_parts:  '⏳',
-  message:        '💬',
+  emergency:      'emergency',
+  wo_created:     'assignment_add',
+  qt_submitted:   'upload_file',
+  qt_approved:    'check_circle',
+  qt_rejected:    'cancel',
+  status_changed: 'sync',
+  waiting_parts:  'hourglass_empty',
+  message:        'chat',
 };
 
 export function Topbar() {
@@ -44,7 +46,6 @@ export function Topbar() {
 
   const currentSystem = systems.find((s) => location.pathname.startsWith(`/${s.key}`));
 
-  // Close notification dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (bellRef.current && !bellRef.current.contains(e.target as Node)) setOpen(false);
@@ -70,11 +71,7 @@ export function Topbar() {
         onClick={toggleSidebar}
         aria-label="Toggle menu"
       >
-        <svg width="18" height="14" viewBox="0 0 18 14" fill="none">
-          <rect y="0"  width="18" height="2" rx="1" fill="#5a6080"/>
-          <rect y="6"  width="18" height="2" rx="1" fill="#5a6080"/>
-          <rect y="12" width="18" height="2" rx="1" fill="#5a6080"/>
-        </svg>
+        <Icon name="menu" size={20} className="text-smat-text2" />
       </button>
 
       {/* Brand */}
@@ -84,7 +81,7 @@ export function Topbar() {
         </div>
         <div className="hidden xs:block">
           <p className="font-display text-[14px] font-bold text-smat-text leading-none">SMAT</p>
-          <p className="text-[10px] text-smat-text3">Mobile Workflow Platform</p>
+          <p className="text-[10px] text-smat-text3 leading-tight">Mobile Workflow Platform</p>
         </div>
       </div>
 
@@ -110,8 +107,8 @@ export function Topbar() {
         {/* Notification Bell */}
         <div ref={bellRef} className="relative">
           <button onClick={() => setOpen((v) => !v)}
-            className="relative w-8 h-8 flex items-center justify-center rounded-[7px] border border-smat-border hover:bg-smat-bg transition-all text-[16px]">
-            🔔
+            className="relative w-8 h-8 flex items-center justify-center rounded-[7px] border border-smat-border hover:bg-smat-bg transition-all">
+            <Icon name="notifications" size={19} fill={unreadCount > 0 ? 1 : 0} className="text-smat-text2" />
             {unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[16px] h-4 bg-smat-red text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
                 {unreadCount > 99 ? '99+' : unreadCount}
@@ -140,9 +137,12 @@ export function Topbar() {
                       className={`w-full flex items-start gap-3 px-4 py-3 border-b border-smat-border last:border-0 hover:bg-smat-bg text-left transition-all ${
                         !n.readAt ? 'bg-smat-blue-lt' : ''
                       }`}>
-                      <span className="text-[16px] mt-0.5 flex-shrink-0">
-                        {EVENT_ICONS[n.eventType] ?? '📢'}
-                      </span>
+                      <Icon
+                        name={EVENT_ICONS[n.eventType] ?? 'campaign'}
+                        size={18}
+                        fill={1}
+                        className="mt-0.5 flex-shrink-0 text-smat-text3"
+                      />
                       <div className="flex-1 min-w-0">
                         <p className="text-[12px] font-semibold text-smat-text truncate">{n.title}</p>
                         <p className="text-[11px] text-smat-text2 line-clamp-2">{n.body}</p>
@@ -159,21 +159,22 @@ export function Topbar() {
           )}
         </div>
 
-        {/* User info — desktop only */}
+        {/* User info — desktop only, click → profile */}
         {user && (
-          <div className="hidden md:block text-right">
+          <button onClick={() => navigate('/profile')}
+            className="hidden md:block text-right hover:opacity-70 transition-opacity">
             <p className="text-[12px] font-semibold text-smat-text leading-none">{user.fullName}</p>
-            <p className="text-[10px] text-smat-text3">{user.role}</p>
-          </div>
+            <p className="text-[10px] text-smat-text3">{roleLabel(user.role)}</p>
+          </button>
         )}
 
         {/* MFA button */}
         <button
           onClick={() => setShowMfa(true)}
           title="ตั้งค่า MFA"
-          className="w-8 h-8 flex items-center justify-center rounded-[7px] border border-smat-border hover:bg-smat-bg transition-all text-[15px] flex-shrink-0"
+          className="w-8 h-8 flex items-center justify-center rounded-[7px] border border-smat-border hover:bg-smat-bg transition-all flex-shrink-0"
         >
-          🔐
+          <Icon name="security" size={18} className="text-smat-text2" />
         </button>
 
         {/* Logout */}

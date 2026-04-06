@@ -94,6 +94,98 @@ const createBillingSchema = z.object({
   documentUrl:     z.string().optional(),
 });
 
+// ── BILLING DRAFT ENDPOINTS ──────────────────────────────────────────────────
+
+const draftBillingSchema = createBillingSchema.omit({ invoiceNumber: true });
+
+// GET /api/billing/my-drafts
+router.get('/my-drafts', requireRole('service_center','admin'), async (req: AuthRequest, res: Response) => {
+  const scRes = await pool.query<{ id: string }>(
+    'SELECT id FROM service_centers WHERE user_id = $1', [req.user!.id]
+  );
+  const scId = scRes.rows[0]?.id;
+  if (!scId) return sendSuccess(res, []);
+
+  const { rows } = await pool.query(
+    `SELECT br.id, br.invoice_number, br.doc_status, br.total_incl_vat, br.billing_date,
+            br.work_order_id, br.created_at, br.updated_at, br.notes,
+            wo.wo_number, v.plate, v.customer_name
+     FROM billing_records br
+     JOIN work_orders wo ON wo.id = br.work_order_id
+     JOIN vehicles v ON v.id = wo.vehicle_id
+     WHERE br.service_center_id = $1 AND br.doc_status = 'draft'
+     ORDER BY br.updated_at DESC`,
+    [scId]
+  );
+  return sendSuccess(res, rows);
+});
+
+// POST /api/billing/draft
+router.post('/draft', requireRole('service_center','admin'), validate(draftBillingSchema), async (req: AuthRequest, res: Response) => {
+  const d = req.body as z.infer<typeof draftBillingSchema>;
+
+  const scRes = await pool.query<{ service_center_id: string }>(
+    `SELECT wo.service_center_id FROM work_orders wo WHERE wo.id = $1`, [d.workOrderId]
+  );
+  if (!scRes.rows[0]) return sendError(res, 'Work order not found', 404);
+  const scId = scRes.rows[0].service_center_id;
+
+  // Check for existing draft
+  const existing = await pool.query<{ id: string; invoice_number: string; document_url: string | null }>(
+    `SELECT id, invoice_number, document_url FROM billing_records WHERE work_order_id = $1 AND doc_status = 'draft' LIMIT 1`,
+    [d.workOrderId]
+  );
+
+  if (existing.rows[0]) {
+    const { id, invoice_number, document_url } = existing.rows[0];
+    const keepUrl = d.documentUrl ?? document_url;
+    await pool.query(
+      `UPDATE billing_records SET billing_date=$1, amount_excl_vat=$2, vat_amount=$3,
+       total_incl_vat=$4, notes=$5, document_url=$6, updated_at=NOW() WHERE id=$7`,
+      [d.billingDate, d.amountExclVat, d.vatAmount, d.totalInclVat, d.notes ?? null, keepUrl, id]
+    );
+    return sendSuccess(res, { id, invoiceNumber: invoice_number });
+  } else {
+    const numRes = await pool.query<{ next_doc_number: string }>(`SELECT next_doc_number('BILL')`);
+    const invoiceNumber = numRes.rows[0].next_doc_number;
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO billing_records
+         (work_order_id, job_summary_id, service_center_id, invoice_number,
+          billing_date, amount_excl_vat, vat_amount, total_incl_vat,
+          billone_ref, notes, qt_id, invoice_items, match_status, document_url,
+          payment_flag, doc_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'pending',$13,'green','draft') RETURNING id`,
+      [d.workOrderId, d.jobSummaryId ?? null, scId, invoiceNumber,
+       d.billingDate, d.amountExclVat, d.vatAmount, d.totalInclVat,
+       d.billoneRef ?? null, d.notes ?? null, d.qtId ?? null,
+       d.invoiceItems ? JSON.stringify(d.invoiceItems) : null,
+       d.documentUrl ?? null]
+    );
+    return sendSuccess(res, { id: rows[0].id, invoiceNumber }, 201);
+  }
+});
+
+// POST /api/billing/:id/submit
+router.post('/:id/submit', requireRole('service_center','admin'), async (req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query<{ id: string; doc_status: string }>(
+    `SELECT id, doc_status FROM billing_records WHERE id = $1`, [req.params.id]
+  );
+  if (!rows[0]) return sendError(res, 'Billing record not found', 404);
+  if (rows[0].doc_status !== 'draft') return sendError(res, 'Not a draft', 409);
+
+  await pool.query(`UPDATE billing_records SET doc_status = 'submitted', updated_at = NOW() WHERE id = $1`, [req.params.id]);
+  return sendSuccess(res, { submitted: true });
+});
+
+// DELETE /api/billing/:id/draft
+router.delete('/:id/draft', requireRole('service_center','admin'), async (req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query(
+    `DELETE FROM billing_records WHERE id = $1 AND doc_status = 'draft' RETURNING id`, [req.params.id]
+  );
+  if (!rows[0]) return sendError(res, 'Draft not found', 404);
+  return sendSuccess(res, { deleted: true });
+});
+
 // POST /api/billing
 router.post('/', requireRole('service_center','payment','admin'), validate(createBillingSchema), async (req: AuthRequest, res: Response) => {
   const d = req.body as z.infer<typeof createBillingSchema>;
@@ -148,15 +240,20 @@ router.post('/', requireRole('service_center','payment','admin'), validate(creat
     ? (paymentFlag === 'green' ? 'matched' : 'adjusted')
     : 'pending';
 
+  // If invoiceNumber looks like a draft number (BILL-*), keep it; else generate new
+  const finalInvoiceNumber = d.invoiceNumber.startsWith('BILL-')
+    ? d.invoiceNumber
+    : (await pool.query<{ next_doc_number: string }>(`SELECT next_doc_number('BILL')`)).rows[0].next_doc_number;
+
   try {
     const { rows } = await pool.query<{ id: string }>(
       `INSERT INTO billing_records
          (work_order_id, job_summary_id, service_center_id, invoice_number,
           billing_date, amount_excl_vat, vat_amount, total_incl_vat,
           billone_ref, payment_flag, flag_reason, notes,
-          qt_id, invoice_items, match_status, document_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
-      [d.workOrderId, d.jobSummaryId ?? null, scId, d.invoiceNumber,
+          qt_id, invoice_items, match_status, document_url, doc_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'submitted') RETURNING id`,
+      [d.workOrderId, d.jobSummaryId ?? null, scId, finalInvoiceNumber,
        d.billingDate, d.amountExclVat, d.vatAmount, d.totalInclVat,
        d.billoneRef ?? null, paymentFlag, flagReason, d.notes ?? null,
        d.qtId ?? null,

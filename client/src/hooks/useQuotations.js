@@ -77,6 +77,46 @@ export function useQuotationDetail(id) {
         enabled: !!id,
     });
 }
+export function useMyQtDrafts() {
+    return useQuery({
+        queryKey: ['qt-drafts'],
+        queryFn: () => api.get('/quotations/my-drafts').then(r => r.data.data),
+        staleTime: 15000,
+    });
+}
+export function useSaveQtDraft() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (payload) => api.post('/quotations/draft', payload).then(r => r.data.data),
+        onSuccess: () => qc.invalidateQueries({ queryKey: ['qt-drafts'] }),
+    });
+}
+export function useSubmitQtDraft() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (id) => api.post(`/quotations/${id}/submit`).then(r => r.data),
+        onSuccess: () => {
+            qc.invalidateQueries({ queryKey: ['qt-drafts'] });
+            qc.invalidateQueries({ queryKey: ['quotations'] });
+            qc.invalidateQueries({ queryKey: ['work-orders'] });
+            qc.invalidateQueries({ queryKey: ['badges'] });
+        },
+    });
+}
+export function useDeleteQtDraft() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (id) => api.delete(`/quotations/${id}/draft`).then(r => r.data),
+        onSuccess: () => qc.invalidateQueries({ queryKey: ['qt-drafts'] }),
+    });
+}
+export function useSaveUrgentQtDraft() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (payload) => api.post('/quotations/urgent-draft', payload).then(r => r.data.data),
+        onSuccess: () => qc.invalidateQueries({ queryKey: ['qt-drafts'] }),
+    });
+}
 export function useSeedDemo() {
     const qc = useQueryClient();
     return useMutation({

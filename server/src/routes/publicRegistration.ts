@@ -1,9 +1,13 @@
 import { Router, type Request, type Response } from 'express';
+import crypto from 'crypto';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { requireAuth, requireRole, type AuthRequest } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { sendSuccess, sendError } from '../lib/response.js';
+import { sendWelcomeEmail } from '../lib/mailer.js';
+import { hashToken } from '../lib/jwt.js';
+import { env } from '../env.js';
 
 const router = Router();
 
@@ -50,14 +54,107 @@ router.patch('/requests/:id', requireAuth, requireRole('admin'), async (req: Aut
   const result = schema.safeParse(req.body);
   if (!result.success) return sendError(res, 'Validation failed', 400);
 
-  const { rows } = await pool.query(
-    `UPDATE service_center_requests
-     SET status=$1, review_notes=$2, reviewed_by=$3, reviewed_at=NOW()
-     WHERE id=$4 RETURNING id`,
-    [result.data.status, result.data.reviewNotes ?? null, req.user!.id, req.params.id]
+  // Fetch the request first
+  const { rows: reqRows } = await pool.query<{
+    id: string; center_name: string; brand: string; province: string;
+    contact_person: string; phone: string; email: string; address: string | null;
+    status: string;
+  }>(
+    'SELECT * FROM service_center_requests WHERE id = $1',
+    [req.params.id]
   );
-  if (!rows[0]) return sendError(res, 'Request not found', 404);
-  return sendSuccess(res, { updated: true });
+  if (!reqRows[0]) return sendError(res, 'Request not found', 404);
+  const scReq = reqRows[0];
+
+  if (scReq.status !== 'pending') return sendError(res, 'Request already reviewed', 409);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Update the request status
+    await client.query(
+      `UPDATE service_center_requests
+       SET status=$1, review_notes=$2, reviewed_by=$3, reviewed_at=NOW()
+       WHERE id=$4`,
+      [result.data.status, result.data.reviewNotes ?? null, req.user!.id, scReq.id]
+    );
+
+    if (result.data.status === 'approved') {
+      // Check if user with this email already exists
+      const { rows: existingUser } = await client.query<{ id: string }>(
+        'SELECT id FROM users WHERE email = $1 AND deleted_at IS NULL',
+        [scReq.email]
+      );
+
+      let userId: string;
+      if (existingUser[0]) {
+        // Promote existing user to service_center role
+        userId = existingUser[0].id;
+        await client.query(
+          'UPDATE users SET role = $1, is_active = TRUE, updated_at = NOW() WHERE id = $2',
+          ['service_center', userId]
+        );
+      } else {
+        // Create new user (no password yet)
+        const { rows: newUser } = await client.query<{ id: string }>(
+          `INSERT INTO users (email, full_name, role, is_active, password_hash)
+           VALUES ($1, $2, 'service_center', TRUE, NULL)
+           RETURNING id`,
+          [scReq.email, scReq.contact_person]
+        );
+        userId = newUser[0].id;
+      }
+
+      // Create service_center record (generate code from province + random)
+      const provinceCode = scReq.province.substring(0, 3).toUpperCase().replace(/\s/g, '');
+      const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+      const scCode = `SC-${provinceCode}-${suffix}`;
+
+      const { rows: existingSc } = await client.query<{ id: string }>(
+        'SELECT id FROM service_centers WHERE user_id = $1 AND deleted_at IS NULL',
+        [userId]
+      );
+      if (!existingSc[0]) {
+        await client.query(
+          `INSERT INTO service_centers (code, name_th, brand, tier, phone, email, address, user_id)
+           VALUES ($1, $2, $3, 'B', $4, $5, $6, $7)`,
+          [scCode, scReq.center_name, scReq.brand, scReq.phone, scReq.email, scReq.address, userId]
+        );
+      }
+
+      // Generate set-password token (24h)
+      await client.query(
+        'UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+        [userId]
+      );
+      const token = crypto.randomBytes(32).toString('hex');
+      const tokenHash = hashToken(token);
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await client.query(
+        'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)',
+        [userId, tokenHash, expiresAt]
+      );
+
+      await client.query('COMMIT');
+
+      // Send welcome email (outside transaction — non-critical)
+      const baseUrl = env.CLIENT_URL.split(',')[0].trim();
+      const setPasswordLink = `${baseUrl}/reset-password?token=${token}`;
+      await sendWelcomeEmail(scReq.email, scReq.contact_person, scReq.center_name, setPasswordLink).catch(
+        (err) => console.error('[mailer] Failed to send welcome email:', err)
+      );
+    } else {
+      await client.query('COMMIT');
+    }
+
+    return sendSuccess(res, { updated: true });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
 });
 
 export default router;

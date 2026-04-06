@@ -43,3 +43,19 @@ _debug*
 
 # Docker (using local PG instead)
 docker-compose.yml
+
+# Uploaded files (PDFs, etc.)
+server/uploads/
+
+# Playwright E2E
+e2e/.auth/
+test-results/
+playwright-report/
+
+# Chat/session files
+chat_*.md
+
+# Python scraper files
+*.py
+megazip_scraper.py
+partsouq_*.py

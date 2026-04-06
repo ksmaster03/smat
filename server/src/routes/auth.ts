@@ -80,9 +80,9 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
 
   const { rows } = await pool.query<{
     id: string; email: string; password_hash: string | null;
-    full_name: string; role: string; is_active: boolean;
+    full_name: string; role: string; is_active: boolean; account_expires_at: Date | null;
   }>(
-    `SELECT id, email, password_hash, full_name, role, is_active
+    `SELECT id, email, password_hash, full_name, role, is_active, account_expires_at
      FROM users WHERE email = $1 AND deleted_at IS NULL`,
     [email]
   );
@@ -92,6 +92,11 @@ router.post('/login', validate(loginSchema), async (req: Request, res: Response)
     await checkAndIncrementFailure(email);
     await writeLoginLog({ email, method: 'password', success: false, errorMsg: 'User not found or inactive', req });
     return sendError(res, 'Invalid credentials', 401);
+  }
+
+  if (user.account_expires_at && user.account_expires_at < new Date()) {
+    await writeLoginLog({ email, method: 'password', success: false, errorMsg: 'Account expired', userId: user.id, req });
+    return sendError(res, 'บัญชีนี้หมดอายุการใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ', 403);
   }
 
   // Google-only accounts have no password_hash — reject gracefully
@@ -147,10 +152,10 @@ router.post('/refresh', async (req: Request, res: Response) => {
   const hash = hashToken(rawRefresh);
   const { rows } = await pool.query<{
     id: string; user_id: string; expires_at: Date; revoked_at: Date | null;
-    email: string; role: string; is_active: boolean;
+    email: string; role: string; is_active: boolean; account_expires_at: Date | null;
   }>(
     `SELECT rt.id, rt.user_id, rt.expires_at, rt.revoked_at,
-            u.email, u.role, u.is_active
+            u.email, u.role, u.is_active, u.account_expires_at
      FROM refresh_tokens rt
      JOIN users u ON u.id = rt.user_id
      WHERE rt.token_hash = $1`,
@@ -162,6 +167,11 @@ router.post('/refresh', async (req: Request, res: Response) => {
   if (!rt || rt.revoked_at || !rt.is_active || rt.expires_at < now) {
     res.clearCookie('smat_rt', { path: '/api/auth' });
     return sendError(res, 'Session expired, please log in again', 401);
+  }
+
+  if (rt.account_expires_at && rt.account_expires_at < now) {
+    res.clearCookie('smat_rt', { path: '/api/auth' });
+    return sendError(res, 'บัญชีนี้หมดอายุการใช้งานแล้ว', 401);
   }
 
   // Rotate: revoke old, issue new
@@ -207,6 +217,37 @@ router.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
   );
   if (!rows[0]) return sendError(res, 'User not found', 404);
   return sendSuccess(res, rows[0]);
+});
+
+// PATCH /api/auth/me  (update own profile)
+router.patch('/me', requireAuth, async (req: AuthRequest, res: Response) => {
+  const schema = z.object({
+    fullName: z.string().min(1).optional(),
+    email:    z.string().email().optional(),
+  });
+  const result = schema.safeParse(req.body);
+  if (!result.success) return sendError(res, 'Validation failed', 400);
+  const { fullName, email } = result.data;
+  if (!fullName && !email) return sendSuccess(res, { updated: false });
+
+  const sets: string[] = ['updated_at = NOW()'];
+  const params: unknown[] = [];
+  let idx = 1;
+  if (fullName) { sets.push(`full_name = $${idx++}`); params.push(fullName); }
+  if (email)    { sets.push(`email     = $${idx++}`); params.push(email); }
+  params.push(req.user!.id);
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE users SET ${sets.join(', ')} WHERE id = $${idx} AND deleted_at IS NULL RETURNING id, email, full_name, role`,
+      params
+    );
+    if (!rows[0]) return sendError(res, 'User not found', 404);
+    return sendSuccess(res, { updated: true, user: rows[0] });
+  } catch (err: unknown) {
+    if ((err as { code?: string }).code === '23505') return sendError(res, 'Email already in use', 409);
+    throw err;
+  }
 });
 
 const forgotSchema = z.object({ email: z.string().email() });

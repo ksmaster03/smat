@@ -55,21 +55,21 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i })).toBeInTheDocument();
   });
 
-  it('renders role selector buttons', () => {
+  it('does not render role selector buttons', () => {
     renderLoginPage();
 
-    expect(screen.getByText('CS Officer')).toBeInTheDocument();
-    expect(screen.getByText('Inspector')).toBeInTheDocument();
-    expect(screen.getByText('Service Center')).toBeInTheDocument();
-    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(screen.queryByText('CS Officer')).not.toBeInTheDocument();
+    expect(screen.queryByText('Inspector')).not.toBeInTheDocument();
+    expect(screen.queryByText('Service Center')).not.toBeInTheDocument();
   });
 
-  it('has 4 role buttons', () => {
+  it('does not pre-fill email or password fields', () => {
     renderLoginPage();
 
-    // Role buttons are type="button" (not submit)
-    const roleButtons = screen.getAllByRole('button', { name: /CS Officer|Inspector|Service Center|Admin/ });
-    expect(roleButtons.length).toBe(4);
+    const emailInput = screen.getByPlaceholderText('email@smat.co.th') as HTMLInputElement;
+    const passwordInput = screen.getByPlaceholderText('••••••••') as HTMLInputElement;
+    expect(emailInput.value).toBe('');
+    expect(passwordInput.value).toBe('');
   });
 
   it('shows validation error on empty email submit', async () => {
@@ -138,24 +138,15 @@ describe('LoginPage', () => {
   it('calls login.mutate when form is submitted with valid data', async () => {
     renderLoginPage();
 
-    const submitButton = screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i });
-    fireEvent.click(submitButton);
+    fireEvent.change(screen.getByPlaceholderText('email@smat.co.th'), { target: { value: 'admin@smat.co.th' } });
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), { target: { value: 'Admin@1234' } });
+    fireEvent.click(screen.getByRole('button', { name: /^เข้าสู่ระบบ$/i }));
 
     await waitFor(() => {
       expect(mockMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ email: expect.any(String), password: expect.any(String) })
+        expect.objectContaining({ email: 'admin@smat.co.th', password: 'Admin@1234' })
       );
     });
   });
 
-  it('clicking role button updates email field', async () => {
-    renderLoginPage();
-
-    const csButton = screen.getByText('CS Officer').closest('button');
-    expect(csButton).toBeTruthy();
-    fireEvent.click(csButton!);
-
-    const emailInput = screen.getByPlaceholderText('email@smat.co.th') as HTMLInputElement;
-    expect(emailInput.value).toBe('cs@smat.co.th');
-  });
 });

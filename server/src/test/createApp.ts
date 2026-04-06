@@ -28,7 +28,8 @@ import integrationsRouter  from '../routes/integrations.js';
 import pdfRouter           from '../routes/pdf.js';
 import reportsRouter       from '../routes/reports.js';
 import loanerCarsRouter    from '../routes/loanerCars.js';
-import apiKeysRouter       from '../routes/apiKeys.js';
+import apiKeysRouter            from '../routes/apiKeys.js';
+import publicRegistrationRouter from '../routes/publicRegistration.js';
 import { pool }            from '../db/pool.js';
 import { sendError }       from '../lib/response.js';
 
@@ -70,6 +71,7 @@ export function createTestApp() {
   app.use('/api/reports',         reportsRouter);
   app.use('/api/loaner-cars',     loanerCarsRouter);
   app.use('/api/api-keys',        apiKeysRouter);
+  app.use('/api/public',          publicRegistrationRouter);
 
   app.get('/api/health', async (_req, res) => {
     try {

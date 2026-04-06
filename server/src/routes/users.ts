@@ -18,14 +18,20 @@ const createUserSchema = z.object({
   department: z.string().optional(),
 });
 
-// GET /api/users
-router.get('/', requireRole('admin'), async (_req: AuthRequest, res: Response) => {
+// GET /api/users  (admin: all users; inspector: service_center users only)
+router.get('/', async (req: AuthRequest, res: Response) => {
+  if (!req.user || !['admin','inspector'].includes(req.user.role)) {
+    return sendError(res, 'Forbidden', 403);
+  }
+  const roleFilter = req.user.role === 'inspector' ? `AND u.role = 'service_center'` : '';
   const { rows } = await pool.query(
-    `SELECT u.id, u.email, u.full_name, u.role, u.department, u.is_active, u.mfa_enabled, u.last_login_at, u.created_at,
+    `SELECT u.id, u.email, u.full_name, u.role, u.department, u.is_active, u.mfa_enabled,
+            u.last_login_at, u.created_at, u.account_expires_at,
             sc.id AS service_center_id, sc.name_th AS service_center_name, sc.code AS service_center_code
      FROM users u
      LEFT JOIN service_centers sc ON sc.user_id = u.id AND sc.deleted_at IS NULL
-     WHERE u.deleted_at IS NULL ORDER BY u.role, u.full_name`
+     WHERE u.deleted_at IS NULL ${roleFilter}
+     ORDER BY u.role, u.full_name`
   );
   return sendSuccess(res, rows);
 });
@@ -127,6 +133,39 @@ router.patch('/:id/status', requireRole('admin'), async (req: AuthRequest, res: 
   );
   if (!rows[0]) return sendError(res, 'User not found', 404);
   await writeAudit(req, 'update', 'user', rows[0].id, `${result.data.isActive ? 'เปิด' : 'ปิด'}การใช้งาน`);
+  return sendSuccess(res, { updated: true });
+});
+
+// PATCH /api/users/:id/expiry  (admin: any role; inspector: service_center only)
+router.patch('/:id/expiry', async (req: AuthRequest, res: Response) => {
+  if (!req.user || !['admin','inspector'].includes(req.user.role)) {
+    return sendError(res, 'Forbidden', 403);
+  }
+  const schema = z.object({ accountExpiresAt: z.string().datetime().nullable() });
+  const result = schema.safeParse(req.body);
+  if (!result.success) return sendError(res, 'Validation failed', 400);
+
+  // Fetch target user role
+  const { rows: target } = await pool.query<{ id: string; role: string }>(
+    'SELECT id, role FROM users WHERE id = $1 AND deleted_at IS NULL',
+    [req.params.id]
+  );
+  if (!target[0]) return sendError(res, 'User not found', 404);
+
+  // Inspector can only manage service_center users
+  if (req.user.role === 'inspector' && target[0].role !== 'service_center') {
+    return sendError(res, 'Forbidden', 403);
+  }
+
+  await pool.query(
+    'UPDATE users SET account_expires_at = $1, updated_at = NOW() WHERE id = $2',
+    [result.data.accountExpiresAt, req.params.id]
+  );
+  await writeAudit(req, 'update', 'user', String(req.params.id),
+    result.data.accountExpiresAt
+      ? `กำหนดวันหมดอายุ ${result.data.accountExpiresAt}`
+      : 'ล้างวันหมดอายุ'
+  );
   return sendSuccess(res, { updated: true });
 });
 

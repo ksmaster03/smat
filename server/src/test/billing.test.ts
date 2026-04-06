@@ -12,7 +12,7 @@ let csToken: string;
 let workOrderId: string;
 let billingId: string;
 
-const invoiceNumber = `INV-TEST-${Date.now()}`;
+const invoiceNumber = `BILL-TEST-${Date.now()}`;
 
 beforeAll(async () => {
   app = createTestApp();

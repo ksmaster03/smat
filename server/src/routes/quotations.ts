@@ -116,13 +116,17 @@ router.post('/', requireRole('service_center','admin'), validate(submitSchema), 
   try {
     await client.query('BEGIN');
 
+    const prefix = d.qtType === 'summary' ? 'SUM' : 'QT';
+    const numRes = await client.query<{ next_doc_number: string }>(`SELECT next_doc_number($1)`, [prefix]);
+    const qtNumber = numRes.rows[0].next_doc_number;
+
     const qtRes = await client.query<{ id: string }>(
       `INSERT INTO quotations
          (work_order_id, service_center_id, submitted_by, ai_confidence, document_url,
-          total_amount, vat_amount, grand_total, qt_type)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+          total_amount, vat_amount, grand_total, qt_type, qt_number)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [d.workOrderId, scId ?? woRes.rows[0].service_center_id, req.user!.id,
-       d.aiConfidence ?? null, d.documentUrl ?? null, totalAmount, vatAmount, grandTotal, d.qtType]
+       d.aiConfidence ?? null, d.documentUrl ?? null, totalAmount, vatAmount, grandTotal, d.qtType, qtNumber]
     );
     const qtId = qtRes.rows[0].id;
 
@@ -540,7 +544,7 @@ router.get('/:id', requireRole('inspector', 'admin', 'service_center'), async (r
        q.created_at, q.reviewed_at, q.qt_type,
        q.e_signed_doc_url, q.e_signed_by_name, q.e_signed_at,
        wo.id AS wo_id, wo.wo_number, wo.service_type, wo.emergency_flag,
-       wo.description AS wo_description,
+       wo.description AS wo_description, wo.job_type_id,
        v.plate, v.brand AS vehicle_brand, v.model AS vehicle_model,
        v.year AS vehicle_year, v.color AS vehicle_color,
        v.customer_name, v.customer_phone,
@@ -670,6 +674,298 @@ router.post('/seed-demo', requireRole('admin'), async (req: AuthRequest, res: Re
   } finally {
     client.release();
   }
+});
+
+// ── DRAFT ENDPOINTS ──────────────────────────────────────────────────────────
+
+const draftSchema = z.object({
+  workOrderId:  z.string().uuid(),
+  items:        z.array(itemSchema).min(1),
+  aiConfidence: z.number().min(0).max(100).optional(),
+  documentUrl:  z.string().optional(),
+  qtType:       z.enum(['quotation','summary']).default('quotation'),
+});
+
+// GET /api/quotations/my-drafts
+router.get('/my-drafts', requireRole('service_center','admin'), async (req: AuthRequest, res: Response) => {
+  const scRes = await pool.query<{ id: string }>(
+    'SELECT id FROM service_centers WHERE user_id = $1 AND is_active = TRUE', [req.user!.id]
+  );
+  const scId = scRes.rows[0]?.id;
+  if (!scId) return sendSuccess(res, []);
+
+  const { rows } = await pool.query(
+    `SELECT q.id, q.qt_number, q.status, q.grand_total, q.document_url, q.qt_type,
+            q.work_order_id, q.is_urgent, q.created_at, q.updated_at,
+            wo.wo_number, wo.service_type, wo.job_type_id, v.plate, v.customer_name
+     FROM quotations q
+     JOIN work_orders wo ON wo.id = q.work_order_id
+     JOIN vehicles v ON v.id = wo.vehicle_id
+     WHERE q.service_center_id = $1 AND q.status = 'draft' AND q.deleted_at IS NULL
+     ORDER BY q.updated_at DESC`,
+    [scId]
+  );
+  return sendSuccess(res, rows);
+});
+
+// POST /api/quotations/draft — create or update draft
+router.post('/draft', requireRole('service_center','admin'), validate(draftSchema), async (req: AuthRequest, res: Response) => {
+  const d = req.body as z.infer<typeof draftSchema>;
+
+  const scRes = await pool.query<{ id: string }>(
+    'SELECT id FROM service_centers WHERE user_id = $1 AND is_active = TRUE', [req.user!.id]
+  );
+  const scId = scRes.rows[0]?.id;
+  if (req.user!.role === 'service_center' && !scId) return sendError(res, 'No service center linked', 403);
+
+  const processedItems = d.items.map(item => ({
+    ...item,
+    totalPrice: Number((item.quantity * item.unitPrice).toFixed(2)),
+    isWithinMaster: true,
+  }));
+  const totalAmount = processedItems.reduce((s, i) => s + i.totalPrice, 0);
+  const vatAmount   = Number((totalAmount * 0.07).toFixed(2));
+  const grandTotal  = Number((totalAmount + vatAmount).toFixed(2));
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Check for existing draft for same WO
+    const existing = await client.query<{ id: string; qt_number: string; document_url: string | null }>(
+      `SELECT id, qt_number, document_url FROM quotations
+       WHERE work_order_id = $1 AND service_center_id = $2 AND status = 'draft' AND qt_type = $3 AND deleted_at IS NULL
+       LIMIT 1`,
+      [d.workOrderId, scId, d.qtType]
+    );
+
+    let qtId: string;
+    let qtNumber: string;
+
+    if (existing.rows[0]) {
+      // Update existing draft — keep document_url if no new one provided
+      qtId = existing.rows[0].id;
+      qtNumber = existing.rows[0].qt_number;
+      const keepUrl = d.documentUrl ?? existing.rows[0].document_url;
+      await client.query(
+        `UPDATE quotations SET total_amount=$1, vat_amount=$2, grand_total=$3,
+         ai_confidence=$4, document_url=$5, updated_at=NOW()
+         WHERE id=$6`,
+        [totalAmount, vatAmount, grandTotal, d.aiConfidence ?? null, keepUrl, qtId]
+      );
+      await client.query('DELETE FROM quotation_items WHERE quotation_id = $1', [qtId]);
+    } else {
+      // Create new draft with generated number
+      const prefix = d.qtType === 'summary' ? 'SUM' : 'QT';
+      const numRes = await client.query<{ next_doc_number: string }>(
+        `SELECT next_doc_number($1)`, [prefix]
+      );
+      qtNumber = numRes.rows[0].next_doc_number;
+      const qtRes = await client.query<{ id: string }>(
+        `INSERT INTO quotations
+           (work_order_id, service_center_id, submitted_by, ai_confidence, document_url,
+            total_amount, vat_amount, grand_total, qt_type, qt_number, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'draft') RETURNING id`,
+        [d.workOrderId, scId, req.user!.id, d.aiConfidence ?? null,
+         d.documentUrl ?? null, totalAmount, vatAmount, grandTotal, d.qtType, qtNumber]
+      );
+      qtId = qtRes.rows[0].id;
+    }
+
+    for (const item of processedItems) {
+      await client.query(
+        `INSERT INTO quotation_items
+           (quotation_id, master_part_id, description, quantity, unit_price, total_price,
+            is_within_master, ai_extracted, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [qtId, item.masterPartId ?? null, item.description, item.quantity, item.unitPrice,
+         item.totalPrice, item.isWithinMaster, item.aiExtracted, item.sortOrder]
+      );
+    }
+
+    await client.query('COMMIT');
+    return sendSuccess(res, { id: qtId, qtNumber, grandTotal }, 201);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+// POST /api/quotations/:id/submit — submit a draft
+router.post('/:id/submit', requireRole('service_center','admin'), async (req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query<{
+    id: string; status: string; work_order_id: string; service_center_id: string;
+    grand_total: string; qt_type: string;
+  }>(
+    'SELECT id, status, work_order_id, service_center_id, grand_total, qt_type FROM quotations WHERE id = $1 AND deleted_at IS NULL',
+    [req.params.id]
+  );
+  if (!rows[0]) return sendError(res, 'Quotation not found', 404);
+  if (rows[0].status !== 'draft') return sendError(res, 'Quotation is not a draft', 409);
+
+  await pool.query(
+    `UPDATE quotations SET status = 'pending', updated_at = NOW() WHERE id = $1`,
+    [req.params.id]
+  );
+  await writeAudit(req, 'submit', 'quotation', String(req.params.id), 'ส่งใบเสนอราคา');
+  return sendSuccess(res, { submitted: true });
+});
+
+// POST /api/quotations/urgent-draft — save urgent QT draft (creates placeholder WO if needed)
+const urgentDraftSchema = z.object({
+  plate:        z.string().min(1),
+  plateProvince:z.string().default('กรุงเทพมหานคร'),
+  jobTypeId:    z.string().uuid(),
+  items:        z.array(itemSchema).min(1),
+  aiConfidence: z.number().min(0).max(100).optional(),
+  documentUrl:  z.string().optional(),
+  draftId:      z.string().uuid().optional(), // existing draft to update
+});
+
+router.post('/urgent-draft', requireRole('service_center','admin'), validate(urgentDraftSchema), async (req: AuthRequest, res: Response) => {
+  const d = req.body as z.infer<typeof urgentDraftSchema>;
+
+  const scRes = await pool.query<{ id: string }>(
+    'SELECT id FROM service_centers WHERE user_id = $1 AND is_active = TRUE', [req.user!.id]
+  );
+  const scId = scRes.rows[0]?.id;
+  if (req.user!.role === 'service_center' && !scId) return sendError(res, 'No service center linked', 403);
+
+  const jtRes = await pool.query<{ name_th: string; category: string }>(
+    'SELECT name_th, category FROM master_job_types WHERE id = $1 AND is_active = TRUE', [d.jobTypeId]
+  );
+  if (!jtRes.rows[0]) return sendError(res, 'Job type not found', 404);
+  const jobType = jtRes.rows[0];
+
+  const SERVICE_TYPE_MAP: Record<string, string> = {
+    General: 'General', Emergency: 'Emergency', Periodic: 'Periodic', Claim: 'Claim',
+  };
+  const serviceType = SERVICE_TYPE_MAP[jobType.category] ?? 'General';
+  const isEmergency = serviceType === 'Emergency';
+
+  const processedItems = d.items.map(item => ({
+    ...item,
+    totalPrice: Number((item.quantity * item.unitPrice).toFixed(2)),
+    isWithinMaster: true,
+  }));
+  const totalAmount = processedItems.reduce((s, i) => s + i.totalPrice, 0);
+  const vatAmount   = Number((totalAmount * 0.07).toFixed(2));
+  const grandTotal  = Number((totalAmount + vatAmount).toFixed(2));
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    let qtId: string;
+    let qtNumber: string;
+    let woId: string;
+    let woNumber: string;
+
+    if (d.draftId) {
+      // Update existing urgent draft
+      const existing = await client.query<{
+        id: string; qt_number: string; document_url: string | null; work_order_id: string;
+      }>(
+        `SELECT q.id, q.qt_number, q.document_url, q.work_order_id
+         FROM quotations q
+         WHERE q.id = $1 AND q.status = 'draft' AND q.is_urgent = TRUE AND q.deleted_at IS NULL`,
+        [d.draftId]
+      );
+      if (!existing.rows[0]) return sendError(res, 'Urgent draft not found', 404);
+
+      qtId = existing.rows[0].id;
+      qtNumber = existing.rows[0].qt_number;
+      woId = existing.rows[0].work_order_id;
+
+      const woRes = await client.query<{ wo_number: string }>(
+        'SELECT wo_number FROM work_orders WHERE id = $1', [woId]
+      );
+      woNumber = woRes.rows[0]?.wo_number ?? '';
+
+      const keepUrl = d.documentUrl ?? existing.rows[0].document_url;
+      await client.query(
+        `UPDATE quotations SET total_amount=$1, vat_amount=$2, grand_total=$3,
+         ai_confidence=$4, document_url=$5, updated_at=NOW() WHERE id=$6`,
+        [totalAmount, vatAmount, grandTotal, d.aiConfidence ?? null, keepUrl, qtId]
+      );
+      // Update job type on WO in case it was changed
+      await client.query(
+        'UPDATE work_orders SET job_type_id=$1, service_type=$2, emergency_flag=$3, updated_at=NOW() WHERE id=$4',
+        [d.jobTypeId, serviceType, isEmergency, woId]
+      );
+      await client.query('DELETE FROM quotation_items WHERE quotation_id = $1', [qtId]);
+    } else {
+      // Upsert vehicle
+      const vRes = await client.query<{ id: string }>(
+        `INSERT INTO vehicles (plate, plate_province, brand, model, customer_name)
+         VALUES ($1,$2,'Unknown','Unknown','รอยืนยัน')
+         ON CONFLICT (plate, plate_province) DO UPDATE SET updated_at = NOW()
+         RETURNING id`,
+        [d.plate.toUpperCase(), d.plateProvince]
+      );
+      const vehicleId = vRes.rows[0].id;
+
+      // Create placeholder WO
+      const woRes = await client.query<{ id: string; wo_number: string }>(
+        `INSERT INTO work_orders
+           (vehicle_id, service_center_id, service_type, emergency_flag, description, status, job_type_id)
+         VALUES ($1,$2,$3,$4,$5,'Scheduled',$6)
+         RETURNING id, wo_number`,
+        [vehicleId, scId, serviceType, isEmergency,
+         `[รออนุมัติ CS] ส่ง QT เร่งด่วนโดย Service Center — ประเภทงาน: ${jobType.name_th}`,
+         d.jobTypeId]
+      );
+      woId     = woRes.rows[0].id;
+      woNumber = woRes.rows[0].wo_number;
+
+      // Create draft QT with is_urgent = TRUE
+      const numRes = await client.query<{ next_doc_number: string }>(`SELECT next_doc_number('QT')`);
+      qtNumber = numRes.rows[0].next_doc_number;
+      const qtRes = await client.query<{ id: string }>(
+        `INSERT INTO quotations
+           (work_order_id, service_center_id, submitted_by, ai_confidence, document_url,
+            total_amount, vat_amount, grand_total, qt_type, qt_number, status, is_urgent)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'quotation',$9,'draft',TRUE) RETURNING id`,
+        [woId, scId, req.user!.id, d.aiConfidence ?? null, d.documentUrl ?? null,
+         totalAmount, vatAmount, grandTotal, qtNumber]
+      );
+      qtId = qtRes.rows[0].id;
+    }
+
+    // Insert items
+    for (const item of processedItems) {
+      await client.query(
+        `INSERT INTO quotation_items
+           (quotation_id, master_part_id, description, quantity, unit_price, total_price,
+            is_within_master, ai_extracted, sort_order)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [qtId, item.masterPartId ?? null, item.description, item.quantity, item.unitPrice,
+         item.totalPrice, item.isWithinMaster, item.aiExtracted ?? false, item.sortOrder]
+      );
+    }
+
+    await client.query('COMMIT');
+    await writeAudit(req, 'draft', 'quotation', qtId, `บันทึก Draft QT เร่งด่วน ${qtNumber} ทะเบียน ${d.plate}`);
+    return sendSuccess(res, { id: qtId, qtNumber, woId, woNumber, plate: d.plate.toUpperCase(), grandTotal }, 201);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+// DELETE /api/quotations/:id/draft — cancel/delete draft
+router.delete('/:id/draft', requireRole('service_center','admin'), async (req: AuthRequest, res: Response) => {
+  const { rows } = await pool.query(
+    `UPDATE quotations SET deleted_at = NOW() WHERE id = $1 AND status = 'draft' AND deleted_at IS NULL RETURNING id`,
+    [req.params.id]
+  );
+  if (!rows[0]) return sendError(res, 'Draft not found', 404);
+  await pool.query('DELETE FROM quotation_items WHERE quotation_id = $1', [req.params.id]);
+  return sendSuccess(res, { deleted: true });
 });
 
 export default router;

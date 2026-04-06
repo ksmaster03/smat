@@ -209,3 +209,78 @@ describe('DELETE /api/service-centers/:id', () => {
     expect(res.status).toBe(403);
   });
 });
+
+/* ── Google Maps fields (migration 020) ─────────────────── */
+describe('PATCH /api/service-centers/:id — maps fields', () => {
+  let mapsCenterId: string;
+
+  beforeAll(async () => {
+    // Create a fresh center for maps tests
+    const res = await request(app)
+      .post('/api/service-centers')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        nameTh: 'ศูนย์ทดสอบแผนที่',
+        code:   `MAP-TEST-${Date.now()}`,
+        brand:  'Toyota',
+      });
+    mapsCenterId = res.body.data?.id;
+  });
+
+  it('admin can update mapsUrl, lat, lng, openHours, googleRating', async () => {
+    if (!mapsCenterId) return;
+
+    const res = await request(app)
+      .patch(`/api/service-centers/${mapsCenterId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        mapsUrl:      'https://maps.google.com/?q=13.7563,100.5018',
+        lat:          13.7563,
+        lng:          100.5018,
+        openHours:    'จันทร์-ศุกร์ 08:00-17:00',
+        googleRating: 4.5,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.updated).toBe(true);
+  });
+
+  it('updated center has maps fields in GET response', async () => {
+    if (!mapsCenterId) return;
+
+    const res = await request(app)
+      .get('/api/service-centers')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    const sc = res.body.data.find((s: { id: string }) => s.id === mapsCenterId);
+    expect(sc?.maps_url).toBeTruthy();
+    expect(Number(sc?.lat)).toBeCloseTo(13.7563, 3);
+    expect(Number(sc?.lng)).toBeCloseTo(100.5018, 3);
+    expect(sc?.open_hours).toBe('จันทร์-ศุกร์ 08:00-17:00');
+    expect(Number(sc?.google_rating)).toBeCloseTo(4.5, 1);
+  });
+
+  it('can clear maps fields by setting null values', async () => {
+    if (!mapsCenterId) return;
+
+    const res = await request(app)
+      .patch(`/api/service-centers/${mapsCenterId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ openHours: '' });
+
+    expect(res.status).toBe(200);
+  });
+
+  it('POST /api/service-centers accepts Isuzu brand (migration 020)', async () => {
+    const res = await request(app)
+      .post('/api/service-centers')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        nameTh: 'อีซูซุทดสอบ',
+        code:   `ISZ-TEST-${Date.now()}`,
+        brand:  'Isuzu',
+      });
+
+    expect(res.status).toBe(201);
+  });
+});

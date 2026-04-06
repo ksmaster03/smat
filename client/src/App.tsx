@@ -27,6 +27,7 @@ import { InspectorMessages } from './pages/inspector/InspectorMessages.js';
 import { InspectorHistory } from './pages/inspector/InspectorHistory.js';
 import { InServiceTracking } from './pages/inspector/InServiceTracking.js';
 import { PartsWaitingInspector } from './pages/inspector/PartsWaitingInspector.js';
+import { ScAccountsManagement } from './pages/inspector/ScAccountsManagement.js';
 import { ServiceDashboard } from './pages/service/ServiceDashboard.js';
 import { SubmitQtForm } from './pages/service/SubmitQtForm.js';
 import { JobSummaryForm } from './pages/service/JobSummaryForm.js';
@@ -47,6 +48,8 @@ import { TrackWo } from './pages/cs/TrackWo.js';
 import { LoanerCar } from './pages/cs/LoanerCar.js';
 import { CsHistory } from './pages/cs/CsHistory.js';
 import { LandingPage } from './pages/LandingPage.js';
+import { ProfilePage } from './pages/ProfilePage.js';
+import { AppDownloadSettings } from './pages/admin/AppDownloadSettings.js';
 import { RequireAuth } from './components/auth/RequireAuth.js';
 import { useAuthStore } from './stores/auth.js';
 import { useNotifications } from './hooks/useNotifications.js';
@@ -89,6 +92,7 @@ export default function App() {
         <Route path="/unauthorized"   element={<UnauthorizedPage />} />
         <Route path="/"               element={<LandingPage />} />
         <Route path="/home"           element={<HomeRedirect />} />
+        <Route path="/profile"        element={<RequireAuth allowedRoles={['cs_officer','inspector','service_center','payment','admin']}><ProfilePage /></RequireAuth>} />
 
         {/* Customer Service */}
         <Route path="/cs" element={<RequireAuth allowedRoles={['cs_officer','admin']}><CsDashboard /></RequireAuth>}>
@@ -127,8 +131,9 @@ export default function App() {
           <Route path="chat/:woId"    element={<ChatPage />} />
           <Route path="retroactive"   element={<RetroactiveApproval />} />
           <Route path="reject-analytics" element={<RejectAnalytics />} />
-          <Route path="history"    element={<InspectorHistory />} />
-          <Route path="messages"   element={<InspectorMessages />} />
+          <Route path="history"     element={<InspectorHistory />} />
+          <Route path="messages"    element={<InspectorMessages />} />
+          <Route path="sc-accounts" element={<ScAccountsManagement />} />
         </Route>
 
         {/* SF Monitor */}
@@ -155,6 +160,7 @@ export default function App() {
           <Route path="security"       element={<SecuritySettings />} />
           <Route path="login-logs"     element={<LoginLogs />} />
           <Route path="registrations"  element={<RegistrationRequests />} />
+          <Route path="app-download"   element={<AppDownloadSettings />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { StatCard } from '../../components/ui/StatCard.js';
 import { Card, CardBody } from '../../components/ui/Card.js';
 import { WoStatusBadge } from '../../components/ui/WoStatusBadge.js';
+import { Icon } from '../../components/ui/Icon.js';
 import { useBadges } from '../../hooks/useBadges.js';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api.js';
@@ -13,14 +14,14 @@ export function ServiceDashboard() {
   const { data: badges } = useBadges();
 
   const navItems: NavItem[] = [
-    { id: 's-dash',     icon: '📊', label: 'ภาพรวมวันนี้',          path: '/service',           },
-    { id: 's-upload',   icon: '📤', label: 'ส่งใบเสนอราคา (QT)',    path: '/service/submit-qt',  badge: badges?.pending_qt },
-    { id: 's-summary',  icon: '📋', label: 'ใบสรุปยอด',             path: '/service/summary' },
-    { id: 's-history',  icon: '📂', label: 'ประวัติใบงาน',           path: '/service/history' },
-    { id: 's-status',   icon: '🔄', label: 'อัปเดตสถานะ WO',        path: '/service/status' },
-    { id: 's-waiting',  icon: '⏳', label: 'แจ้งรถค้างซ่อม',         path: '/service/waiting',    badge: badges?.waiting_parts },
-    { id: 's-billing',  icon: '🧾', label: 'รับวางบิล',              path: '/service/billing' },
-    { id: 's-messages', icon: '💬', label: 'ข้อความ / Chat',          path: '/service/messages',   badge: badges?.unread_messages },
+    { id: 's-dash',     icon: 'bar_chart', label: 'ภาพรวมวันนี้',          path: '/service',           },
+    { id: 's-upload',   icon: 'upload', label: 'ส่งใบเสนอราคา (QT)',    path: '/service/submit-qt',  badge: badges?.pending_qt },
+    { id: 's-summary',  icon: 'assignment', label: 'ใบสรุปยอด',             path: '/service/summary' },
+    { id: 's-history',  icon: 'folder_open', label: 'ประวัติใบงาน',           path: '/service/history' },
+    { id: 's-status',   icon: 'sync', label: 'อัปเดตสถานะ WO',        path: '/service/status' },
+    { id: 's-waiting',  icon: 'hourglass_empty', label: 'แจ้งรถค้างซ่อม',         path: '/service/waiting',    badge: badges?.waiting_parts },
+    { id: 's-billing',  icon: 'receipt', label: 'รับวางบิล',              path: '/service/billing' },
+    { id: 's-messages', icon: 'chat', label: 'ข้อความ / Chat',          path: '/service/messages',   badge: badges?.unread_messages },
   ];
   const isRoot = location.pathname === '/service' || location.pathname === '/service/';
 
@@ -49,20 +50,21 @@ function ServiceBottomNav({ badges }: { badges?: { pending_qt?: number; waiting_
     location.pathname === path || location.pathname.startsWith(path + '/');
 
   const tabs = [
-    { icon: '📊', label: 'ภาพรวม',   path: '/service',         badge: 0 },
-    { icon: '🔄', label: 'อัปเดต',   path: '/service/status',   badge: 0 },
-    { icon: '📤', label: 'ส่ง QT',   path: '/service/submit-qt', badge: badges?.pending_qt ?? 0 },
-    { icon: '💬', label: 'Chat',      path: '/service/messages', badge: badges?.unread_messages ?? 0 },
+    { icon: 'bar_chart',   label: 'ภาพรวม',   path: '/service',              badge: 0 },
+    { icon: 'upload',      label: 'ส่ง QT',    path: '/service/submit-qt',    badge: badges?.pending_qt ?? 0 },
+    { icon: 'assignment',  label: 'ใบสรุปยอด', path: '/service/summary',       badge: 0 },
+    { icon: 'receipt_long',label: 'วางบิล',    path: '/service/billing',       badge: 0 },
+    { icon: 'chat',        label: 'Chat',       path: '/service/messages',     badge: badges?.unread_messages ?? 0 },
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-smat-border flex h-[60px] shadow-[0_-2px_12px_rgba(0,0,0,0.06)]">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-smat-border h-[60px] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] flex overflow-x-auto scrollbar-none">
       {tabs.map(t => (
         <button key={t.path} onClick={() => navigate(t.path)}
-          className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-all relative ${
+          className={`flex-shrink-0 flex-1 min-w-[60px] flex flex-col items-center justify-center gap-0.5 transition-all relative ${
             active(t.path) ? 'text-smat-green' : 'text-smat-text3'
           }`}>
-          <span className="text-[18px] leading-none">{t.icon}</span>
+          <Icon name={t.icon} size={20} fill={active(t.path) ? 1 : 0} />
           <span className={`text-[9px] font-bold leading-none ${active(t.path) ? 'text-smat-green' : 'text-smat-text3'}`}>{t.label}</span>
           {t.badge > 0 && (
             <span className="absolute top-1.5 right-[calc(50%-8px)] min-w-[14px] h-[14px] bg-smat-red text-white text-[8px] font-bold rounded-full flex items-center justify-center px-1">
@@ -97,7 +99,7 @@ function WoRow({ wo, actions, onDetail }: { wo: ActionWo; actions: React.ReactNo
       </td>
       <td className="px-4 py-3">
         {wo.emergency_flag
-          ? <span className="text-[10px] font-bold bg-smat-red text-white px-2 py-0.5 rounded-full">🚨 Emergency</span>
+          ? <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-smat-red text-white px-2 py-0.5 rounded-full"><Icon name="emergency" size={11} fill={1} />Emergency</span>
           : <span className="text-[11px] text-smat-text2">{wo.service_type}</span>}
       </td>
       <td className="px-4 py-3"><WoStatusBadge status={wo.status} /></td>

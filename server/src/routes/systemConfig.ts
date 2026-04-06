@@ -9,8 +9,8 @@ import { writeAudit } from '../lib/audit.js';
 const router = Router();
 router.use(requireAuth);
 
-// GET /api/system-config/:key
-router.get('/:key', requireRole('admin', 'inspector', 'cs_officer'), async (req: AuthRequest, res: Response) => {
+// GET /api/system-config/:key  (all authenticated users for public keys like app_download)
+router.get('/:key', async (req: AuthRequest, res: Response) => {
   const { rows } = await pool.query(
     'SELECT key, value FROM system_config WHERE key = $1',
     [req.params.key]

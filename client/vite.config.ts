@@ -9,7 +9,7 @@ export default defineConfig({
   envDir: __dirname,
   plugins: [react()],
   server: {
-    port: 5173,
+    port: 5200,
     host: true,
     allowedHosts: ['smat.pondpro.online'],
     proxy: {

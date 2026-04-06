@@ -5,6 +5,7 @@ export interface AiExtractedItem {
   description: string;
   quantity: number;
   unitPrice: number;
+  lineTotal: number;
   masterPartId?: string;
   aiExtracted: boolean;
 }
@@ -15,6 +16,11 @@ export interface AiAnalysisResult {
   rawText: string;
   warnings: string[];
   fileUrl?: string;
+  subtotal: number | null;
+  vatAmount: number | null;
+  grandTotal: number | null;
+  calculatedTotal: number;
+  totalMatches: boolean | null;
 }
 
 export const useAnalyzeQuotation = () =>

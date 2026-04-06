@@ -7,18 +7,19 @@ import { api } from '../../lib/api.js';
 import { toast } from '../../stores/toast.js';
 
 const navItems: NavItem[] = [
-  { id: 'a-users',          icon: '👥', label: 'จัดการ User',       path: '/admin/users' },
-  { id: 'a-master-parts',   icon: '🔩', label: 'Master Price',      path: '/admin/master/parts' },
-  { id: 'a-master-centers', icon: '🏢', label: 'ศูนย์บริการ',        path: '/admin/master/centers' },
-  { id: 'a-job-types',      icon: '⚙️', label: 'ประเภทงาน',         path: '/admin/master/job-types' },
-  { id: 'a-roi',            icon: '📈', label: 'ROI Dashboard',     path: '/admin/roi' },
-  { id: 'a-audit',          icon: '📜', label: 'Audit Log',         path: '/admin/audit' },
-  { id: 'a-export',         icon: '📤', label: 'Export / Import',   path: '/admin/export' },
-  { id: 'a-api-keys',       icon: '🔑', label: 'API Keys',          path: '/admin/api-keys' },
-  { id: 'a-ai-config',      icon: '🤖', label: 'AI Config',         path: '/admin/ai-config' },
-  { id: 'a-security',       icon: '🛡️', label: 'Security',          path: '/admin/security' },
-  { id: 'a-login-logs',    icon: '🔐', label: 'Login Logs',        path: '/admin/login-logs' },
-  { id: 'a-registrations', icon: '📩', label: 'ใบสมัครศูนย์',       path: '/admin/registrations' },
+  { id: 'a-users',          icon: 'group', label: 'จัดการ User',       path: '/admin/users' },
+  { id: 'a-master-parts',   icon: 'construction', label: 'Master Price',      path: '/admin/master/parts' },
+  { id: 'a-master-centers', icon: 'business', label: 'ศูนย์บริการ',        path: '/admin/master/centers' },
+  { id: 'a-job-types',      icon: 'category', label: 'ประเภทงาน',         path: '/admin/master/job-types' },
+  { id: 'a-roi',            icon: 'trending_up', label: 'ROI Dashboard',     path: '/admin/roi' },
+  { id: 'a-audit',          icon: 'history', label: 'Audit Log',         path: '/admin/audit' },
+  { id: 'a-export',         icon: 'upload', label: 'Export / Import',   path: '/admin/export' },
+  { id: 'a-api-keys',       icon: 'key', label: 'API Keys',          path: '/admin/api-keys' },
+  { id: 'a-ai-config',      icon: 'smart_toy', label: 'AI Config',         path: '/admin/ai-config' },
+  { id: 'a-security',       icon: 'shield', label: 'Security',          path: '/admin/security' },
+  { id: 'a-login-logs',    icon: 'lock', label: 'Login Logs',        path: '/admin/login-logs' },
+  { id: 'a-registrations', icon: 'mark_email_unread', label: 'ใบสมัครศูนย์',       path: '/admin/registrations' },
+  { id: 'a-app-download',  icon: 'install_mobile',    label: 'App Download',       path: '/admin/app-download' },
 ];
 
 export function AdminDashboard() {
