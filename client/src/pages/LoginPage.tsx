@@ -1,8 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useState } from 'react';
-import { useGoogleLogin as useGoogleOAuth } from '@react-oauth/google';
+import { useState, useEffect } from 'react';
 import { useLogin, useGoogleLogin, useForgotPassword } from '../hooks/useAuth.js';
 
 const schema = z.object({
@@ -71,16 +70,35 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function redirectToGoogle() {
+  const params = new URLSearchParams({
+    client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '',
+    redirect_uri: `${window.location.origin}/login`,
+    response_type: 'token',
+    scope: 'openid email profile',
+    prompt: 'select_account',
+  });
+  window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+
 export function LoginPage() {
   const [showForgot, setShowForgot] = useState(false);
   const login = useLogin();
   const googleLogin = useGoogleLogin();
-  const triggerGoogleOAuth = useGoogleOAuth({
-    onSuccess: (res) => {
-      if ('access_token' in res) googleLogin.mutate(res.access_token);
-    },
-    flow: 'implicit',
-  });
+
+  // Handle Google redirect callback: token arrives in URL hash
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash.includes('access_token=')) {
+      const params = new URLSearchParams(hash.substring(1));
+      const token = params.get('access_token');
+      if (token) {
+        window.history.replaceState(null, '', window.location.pathname);
+        googleLogin.mutate(token);
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -168,7 +186,7 @@ export function LoginPage() {
               </div>
               <button
                 type="button"
-                onClick={() => triggerGoogleOAuth()}
+                onClick={redirectToGoogle}
                 disabled={googleLogin.isPending}
                 className="w-full flex items-center justify-center gap-3 border border-smat-border2 rounded-[8px] py-2.5 px-4 text-[13px] font-medium text-smat-text hover:bg-smat-bg transition-all disabled:opacity-60"
               >
