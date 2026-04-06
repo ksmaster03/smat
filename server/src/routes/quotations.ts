@@ -830,8 +830,16 @@ router.post('/urgent-draft', requireRole('service_center','admin'), validate(urg
   const scRes = await pool.query<{ id: string }>(
     'SELECT id FROM service_centers WHERE user_id = $1 AND is_active = TRUE', [req.user!.id]
   );
-  const scId = scRes.rows[0]?.id;
+  let scId = scRes.rows[0]?.id;
   if (req.user!.role === 'service_center' && !scId) return sendError(res, 'No service center linked', 403);
+  // Admin with no linked SC — fallback to first active SC
+  if (!scId) {
+    const fallback = await pool.query<{ id: string }>(
+      'SELECT id FROM service_centers WHERE is_active = TRUE ORDER BY created_at LIMIT 1'
+    );
+    scId = fallback.rows[0]?.id;
+    if (!scId) return sendError(res, 'No active service center found', 404);
+  }
 
   const jtRes = await pool.query<{ name_th: string; category: string }>(
     'SELECT name_th, category FROM master_job_types WHERE id = $1 AND is_active = TRUE', [d.jobTypeId]
